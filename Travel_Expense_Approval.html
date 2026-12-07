@@ -220,6 +220,22 @@ input.ref{background:var(--tile);color:var(--navy);font-weight:800;font-variant-
 .hbody{margin:0 0 10px 52px}
 .hzero{opacity:.62}
 /* Analysis: charts are inline SVG because the page loads no external libraries. */
+td.trRem{min-width:220px;max-width:360px;font-size:11px;line-height:1.35}
+.trNote{margin:0 0 3px} .trNote i{font-style:normal;color:var(--muted)}
+.trCut{color:#9a5c00;font-weight:700;margin:0 0 3px}
+.trMore{color:var(--blue);font-size:10px;font-weight:700}
+.trHist{background:#fff;border:1px solid var(--line);border-left:3px solid #2f72b8;border-radius:5px;
+  padding:7px 10px;margin:0 0 8px;font-size:11px}
+.trHistT{font-size:9.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.trHistR{padding:2px 0} .trHistW{display:inline-block;min-width:104px;color:var(--muted);font-weight:600}
+.trHistX{font-weight:600;color:var(--ink,#123047)}
+td.trDecC{min-width:190px}
+.trDec{padding:2px 0 3px} .trDec+.trDec{border-top:1px dashed #dbe6ef;margin-top:3px;padding-top:4px}
+.trDec.old{opacity:.8}
+.trDecS{display:block;color:var(--muted);font-size:10px}
+.trDecN{font-size:10px;color:var(--muted);font-style:italic}
+td.trDesc{font-size:10.5px;color:#3c5568;max-width:200px}
+.trDecR{font-size:10px;color:#5d4a2a;background:#fff7e6;border-radius:3px;padding:1px 4px;margin-top:2px}
 .trFindList{position:absolute;top:100%;left:0;right:0;z-index:30;background:#fff;border:1px solid var(--line);
   border-radius:6px;box-shadow:0 6px 18px rgba(11,63,122,.14);max-height:280px;overflow:auto;margin-top:2px}
 .trFindList div{padding:6px 9px;cursor:pointer;font-size:11px;border-bottom:1px solid #eef4f8}
@@ -231,6 +247,12 @@ tr.trHit td{background:#fff4c2!important;transition:background .6s}
   font-weight:700;background:#fff;white-space:nowrap}
 .trPill b{font-weight:800}
 .hbar-br .trPill{background:rgba(255,255,255,.92)}
+.foodBar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:0 0 12px;padding:10px 12px;
+  border:1px dashed #b9cfe0;border-radius:8px;background:#f7fbfd}
+.foodBar .foodTtl{flex:1 1 320px;min-width:240px}
+.foodBar .foodTtl b{display:block;color:var(--navy);font-size:12.5px;margin-bottom:2px}
+.foodBar .foodTtl span{font-size:10.5px;color:var(--muted);font-weight:600;line-height:1.4}
+.foodBar .f{flex:0 0 150px;margin:0}
 .billchip{display:inline-block;background:#eef6fc;border:1px solid #cfe0ee;border-radius:4px;
   padding:2px 7px;margin:1px 3px 1px 0;font-size:10.5px;font-weight:700;color:var(--blue);
   cursor:pointer;white-space:nowrap}
@@ -246,6 +268,20 @@ tr.trHit td{background:#fff4c2!important;transition:background .6s}
 .mgPos span{font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
 .mgPos b{font-size:17px;font-weight:800}
 .mgPos i{font-style:normal;font-size:10.5px;color:var(--muted);font-weight:600}
+/* Management tables fit the page edge to edge, with no sideways scrolling. Headings wrap
+   onto two lines rather than forcing the table wider than the screen, the spacing is
+   tightened, and figures stay on one line so a number is never broken. */
+#mgBody table.anTbl{width:100%;table-layout:auto}
+#mgBody .anTbl th{white-space:normal!important;line-height:1.25;vertical-align:bottom;
+  padding:6px 5px;font-size:9px;letter-spacing:.2px}
+#mgBody .anTbl td{padding:5px 5px;font-size:11px}
+#mgBody .anTbl td.n{white-space:nowrap}
+#mgBody .mgSort th .sa{display:block;margin:2px 0 0;font-size:8px}
+#mgBody .anTbl th.n .sa{text-align:right}
+#mgBody .mgSort td:first-child{white-space:normal;min-width:110px}
+#mgBody .anPanel .in{overflow-x:auto}
+#mgBody .mgScroll{overflow-x:auto}
+#mgBody .mgScroll th,#mgBody .mgScroll td{padding-left:5px;padding-right:5px}
 .mgK{grid-template-columns:repeat(6,minmax(0,1fr))}
 .mgK .anCard{display:flex;flex-direction:column;min-height:92px}
 .mgK .anCard .s{margin-top:auto;padding-top:3px}
@@ -700,6 +736,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
           <div class="f"><label>Reporting Manager</label><select id="hRm"></select></div>
           <div class="f"><label>Claim Status</label><select id="hStatus"></select></div>
           <div class="f"><label>Payment Status</label><select id="hPay"></select></div>
+          <div class="f"><label>Claim Month</label><select id="hMonth" translate="no" class="notranslate"><option value="">All months</option></select></div>
           <div class="f"><label>Approved From</label><input type="date" id="hFrom"></div>
           <div class="f"><label>Approved To</label><input type="date" id="hTo"></div>
           <div class="f wide" style="justify-content:flex-end">
@@ -710,6 +747,13 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
               <button type="button" class="btn" id="hReset">Reset filters</button>
             </div>
           </div>
+        </div>
+        <div class="foodBar">
+          <div class="foodTtl"><b>Food Expense Analysis</b>
+            <span>Month by month, each food line banded by the engineer's KM that day. Uses the Employee, Zone, Branch, Reporting Manager, Claim Status and Payment Status filters above.</span></div>
+          <div class="f"><label>Claim date from</label><input type="date" id="foodFrom"></div>
+          <div class="f"><label>Claim date to</label><input type="date" id="foodTo"></div>
+          <button type="button" class="btn btn-go" id="xlFood">Download Food Expense Analysis</button>
         </div>
         <div class="tot" style="margin-bottom:10px">
           <div class="tbox"><span>Claims shown</span><b id="hCount">0</b></div>
@@ -1272,7 +1316,131 @@ function trExpandAll(open){
 /* Third level: each claim opens to its own expense lines and the bills attached to
    them. The lines may not be in memory yet, and the bill images never are, so the
    claim is fetched on demand and the row redrawn in place. */
-function trLineRow(x,cid,li){
+/* ---------- manager remarks, for the Team Report ----------
+   Each approval writes its remark into the claim's trail, wrapped in wording the system
+   adds: "[Reporting Manager] Hotel bill to be ₹1000 — 1 of 4 line(s) rejected" or
+   "Bill checked — all lines accepted, approved ₹800". Only the manager's own words are
+   shown; the rest is either repeated elsewhere on screen or carries no reason. */
+function trHumanRemark(t){
+  let s=String((t&&t.remark)||"").trim();
+  s=s.replace(/^\[(Reporting Manager|Regional Manager|HO Admin)\]\s*/,"");
+  if(!s) return "";
+  if(/^(Approved|Recommended) in bulk\b|^Uploaded by |^Claim number was shared/i.test(s)) return "";
+  if(/^(all lines accepted|\d+ of \d+ line\(s\) rejected|approved ₹|recommended ₹)/i.test(s)) return "";
+  const cut=s.indexOf(" — ");
+  return (cut>-1?s.slice(0,cut):s).trim();
+}
+function trRoleOf(r,t){
+  const m=/^\[(Reporting Manager|Regional Manager|HO Admin)\]/.exec(String(t.remark||""));
+  if(m) return m[1];
+  if(t.code&&cleanCode(t.code)===cleanCode(r.rmCode)) return "Reporting Manager";
+  if(t.code&&cleanCode(t.code)===cleanCode(r.rgCode)) return "Regional Manager";
+  return isHO(t.code)?"HO Admin":"";
+}
+const TR_ACT={"Rejected":["Rejected","var(--red)"],"Checked and recommended":["Recommended","#2f72b8"],
+              "Approved":["Approved","#0a8a53"],"Payment on hold":["Payment put on hold","#b06a00"]};
+/* Remarks are shown only where they explain a loss to the engineer: a claim rejected, or
+   an amount cut. Each action is checked against what was claimed in that round (the
+   amount on the latest submission before it), so a cut made before a resubmission is
+   still recognised as a cut. Approvals at the full amount and payment holds are left out;
+   so is the engineer's reply unless it answers a rejection. */
+function trManagerNotes(r,withEngineer){
+  const trail=Array.isArray(r.trail)?r.trail:[];
+  const rejectedEver=trail.some(t=>t.act==="Rejected");
+  let base=Number(r.claimed)||0;
+  const out=[];
+  trail.forEach(t=>{
+    const who=(EMP[t.code]&&EMP[t.code].n)||t.code||"";
+    if(/^(Submitted|Resubmitted)/.test(t.act||"")){
+      if(hasAmt(t.amt)) base=Number(t.amt);
+      if(withEngineer&&rejectedEver&&/^Resubmitted/.test(t.act))
+        out.push({who:who,role:"Engineer",act:"Resubmitted",col:"#6f52c4",ts:t.ts,amt:t.amt,text:trHumanRemark(t)});
+      return;
+    }
+    if(!TR_ACT[t.act]) return;
+    const rejected=t.act==="Rejected";
+    const reduced=(t.act==="Approved"||t.act==="Checked and recommended")&&hasAmt(t.amt)&&Number(t.amt)<base-0.005;
+    if(!rejected&&!reduced) return;
+    out.push({who:who,role:trRoleOf(r,t),act:reduced?TR_ACT[t.act][0]+" — reduced":TR_ACT[t.act][0],col:TR_ACT[t.act][1],
+              ts:t.ts,amt:t.amt,base:base,text:trHumanRemark(t)});
+  });
+  return out;
+}
+const hasAmt=v=>v!==null&&v!==undefined&&v!==""&&isFinite(Number(v));
+/* All decisions on a line, newest first: the Regional Manager's and the Reporting Manager's
+   for this round (a Regional Manager's verdict no longer hides the Reporting Manager's
+   remark), then any from earlier rounds before the engineer resubmitted. */
+function lineDecAll(it){
+  const was=Number(it.amt)||0, out=[];
+  [["rg","Regional Manager"],["rm","Reporting Manager"]].forEach(([k,stage])=>{
+    if(it[k+"Dec"]) out.push({stage:stage,dec:it[k+"Dec"],amt:it[k+"Amt"],rem:it[k+"Rem"]||"",was:was,round:0});
+  });
+  (Array.isArray(it.decHist)?it.decHist:[]).slice().reverse().forEach(h=>out.push(Object.assign({},h)));
+  return out;
+}
+const decCut=d=>d.dec==="Rejected"||(hasAmt(d.amt)&&Number(d.amt)<(Number(d.was)||0));
+function decLabel(d){
+  if(d.dec==="Rejected") return ["Rejected"+(Number(d.was)?" "+money(d.was):""),"var(--red)"];
+  if(hasAmt(d.amt)&&Number(d.amt)<(Number(d.was)||0)) return ["Reduced "+money(d.was)+" → "+money(d.amt),"#b06a00"];
+  return ["Accepted "+money(hasAmt(d.amt)?d.amt:d.was),"#0a8a53"];
+}
+/* lines an approver cut or rejected, with the reason given on the line */
+function trLineCuts(r){
+  return (Array.isArray(r.items)?r.items:[]).map((it,i)=>{
+    const d=lineDec(it); if(!d) return null;
+    const was=Number(it.amt)||0;
+    if(d.dec==="Rejected") return {i:i,cat:it.cat,kind:"rej",was:was,now:0,stage:d.stage,rem:d.rem||""};
+    if(hasAmt(d.amt)&&Number(d.amt)<was) return {i:i,cat:it.cat,kind:"cut",was:was,now:Number(d.amt),stage:d.stage,rem:d.rem||""};
+    return null;
+  }).filter(Boolean);
+}
+/* the compact cell on the claim row: how much was cut, and the reasons given */
+function trRemarkCell(r){
+  const out=[], claimed=Number(r.claimed)||0;
+  if(!isRejected(r.status)){
+    if(hasAmt(r.approved)&&Number(r.approved)<claimed)
+      out.push('<div class="trCut">Approved '+money(r.approved)+' of '+money(claimed)+' — '+money(claimed-Number(r.approved))+' less</div>');
+    else if(!hasAmt(r.approved)&&hasAmt(r.recommended)&&Number(r.recommended)<claimed)
+      out.push('<div class="trCut">Recommended '+money(r.recommended)+' of '+money(claimed)+' — '+money(claimed-Number(r.recommended))+' less</div>');
+  }
+  const notes=trManagerNotes(r).filter(n=>n.text);
+  notes.slice().reverse().forEach(n=>out.push('<div class="trNote"><b style="color:'+n.col+'">'+esc(n.act)+'</b> · '+
+    esc(n.who)+(n.role?' <i>('+esc(n.role)+')</i>':'')+': '+esc(n.text)+'</div>'));
+  (Array.isArray(r.items)?r.items:[]).forEach((it,i)=>lineDecAll(it).filter(d=>d.rem&&decCut(d)).forEach(d=>{
+    const [lbl,col]=decLabel(d);
+    out.push('<div class="trNote"><b style="color:'+col+'">Line '+(i+1)+' '+esc(it.cat||"")+' · '+esc(lbl)+'</b> '+
+      '<i>('+esc(d.stage)+(d.round?', round '+d.round:'')+')</i>: '+esc(d.rem)+'</div>');
+  }));
+  if(!out.length){
+    const cuts=trLineCuts(r).length;
+    return cuts?'<span class="trNote" style="color:var(--muted)">'+cuts+' line(s) cut, no reason given — open the claim</span>'
+               :'<span style="color:var(--muted)">—</span>';
+  }
+  const SHOW=8;
+  return out.slice(0,SHOW).join("")+(out.length>SHOW?'<div class="trMore">+'+(out.length-SHOW)+' more — open the claim</div>':'');
+}
+/* the full history shown when a claim is opened */
+function trNotesPanel(r){
+  const notes=trManagerNotes(r,true);
+  if(!notes.length) return '';
+  return '<div class="trHist"><div class="trHistT">Approval remarks</div>'+notes.map(n=>
+    '<div class="trHistR"><span class="trHistW">'+esc(dt(n.ts))+'</span>'+
+    '<b style="color:'+n.col+'">'+esc(n.act)+'</b>'+(hasAmt(n.amt)&&n.act!=="Rejected"?' '+(n.base&&n.act!=="Resubmitted"?money(n.base)+' → ':'')+money(n.amt):'')+
+    ' · '+esc(n.who)+(n.role?' ('+esc(n.role)+')':'')+
+    (n.text?' — <span class="trHistX">'+esc(n.text)+'</span>':' <span style="color:var(--muted)">— no remark</span>')+'</div>').join("")+'</div>';
+}
+/* the decision a line received, for the opened claim */
+function trDecCell(it){
+  const all=lineDecAll(it);
+  if(!all.length) return '<span style="color:var(--muted)">—</span>';
+  return all.map((d,ix)=>{
+    const [lbl,col]=decLabel(d);
+    return '<div class="trDec'+(d.round?' old':'')+'"><b style="color:'+col+'">'+esc(lbl)+'</b>'+
+      '<span class="trDecS">'+esc(d.stage)+(d.round?' · round '+d.round+', before resubmission':'')+'</span>'+
+      (decCut(d)?(d.rem?'<div class="trDecR">'+esc(d.rem)+'</div>':'<div class="trDecN">no remark</div>'):'')+'</div>';
+  }).join("");
+}
+function trLineRow(x,cid,li,withDesc){
   const att=Array.isArray(x.att)?x.att:[];
   const bills=att.length
     ? att.map((a,ai)=>'<a class="billchip" onclick="showClaimAtt(\''+cid+'\','+li+','+ai+')">'+
@@ -1289,18 +1457,26 @@ function trLineRow(x,cid,li){
     '<td>'+journey+'</td>'+
     '<td class="n">'+(x.cat==="Travel"?(Number(x.km)||0):"—")+'</td>'+
     '<td class="n">'+(Number(x.rate)?money(x.rate):"—")+'</td>'+
+    (withDesc?'<td class="trDesc">'+(x.desc&&String(x.desc).trim()?esc(x.desc):'<span style="color:var(--muted)">—</span>')+'</td>':'')+
     '<td class="n">'+money(x.amt)+'</td>'+
+    '<td class="trDecC">'+trDecCell(x)+'</td>'+
     '<td>'+bills+'</td></tr>';
 };
 function trClaimLines(r){
   const items=Array.isArray(r.items)?r.items:[];
   if(!items.length) return '<div class="empty" style="margin:0"><b>Lines not loaded</b>Open this claim again in a moment.</div>';
-  return '<table class="itab" style="margin:0"><tr><th>#</th><th>Ticket / Case No</th><th>UID</th>'+
+  const decided=items.some(x=>lineDec(x));
+  const withDesc=items.some(x=>x.desc&&String(x.desc).trim());
+  const allowed=items.reduce((a,x)=>a+lineValue(x),0);
+  return trNotesPanel(r)+
+    '<table class="itab" style="margin:0"><tr><th>#</th><th>Ticket / Case No</th><th>UID</th>'+
     '<th>Customer / Segment</th><th>Purpose</th><th>Type</th><th>Mode</th><th>From &rarr; To</th>'+
-    '<th class="n">KM</th><th class="n">Rate</th><th class="n">Amount</th><th>Bills</th></tr>'+
-    items.map((x,i)=>trLineRow(x,r.id,i)).join("")+
-    '<tr><td colspan="10" style="text-align:right;font-weight:800">Total claimed</td>'+
-    '<td class="n" style="font-weight:800">'+money(r.claimed)+'</td><td></td></tr></table>';
+    '<th class="n">KM</th><th class="n">Rate</th>'+(withDesc?'<th>Engineer\'s note</th>':'')+
+    '<th class="n">Amount</th><th>Approver decision · line remarks</th><th>Bills</th></tr>'+
+    items.map((x,i)=>trLineRow(x,r.id,i,withDesc)).join("")+
+    '<tr><td colspan="'+(withDesc?11:10)+'" style="text-align:right;font-weight:800">Total claimed</td>'+
+    '<td class="n" style="font-weight:800">'+money(r.claimed)+'</td>'+
+    '<td style="font-weight:800">'+(decided?'Allowed '+money(allowed):'')+'</td><td></td></tr></table>';
 }
 /* Opens one claim inside the Team Report. The list gives totals only, so the lines and
    the bill images are fetched the first time and the row is redrawn where it sits. */
@@ -1323,6 +1499,7 @@ async function trClaim(id,cid){
       const i=MEM.findIndex(x=>x.id===id);
       if(i>-1) MEM[i]=full;
       cell.innerHTML=trClaimLines(full);
+      const rc=head&&head.querySelector("td.trRem"); if(rc) rc.innerHTML=trRemarkCell(full);
       /* the list row showed a dash for Lines because the list carries no items */
       const n=(full.items||[]).length;
       if(head&&head.children[3]&&n) head.children[3].textContent=n;
@@ -1490,7 +1667,7 @@ async function renderTeamReport(){
   const claimTable=r=> r.rows.length
 
     ? '<table class="itab" style="margin:0"><tr><th>Claim No</th><th>Claim date</th><th>Purpose</th>'+
-      '<th>Lines</th><th class="n">Claimed</th><th class="n">Approved</th><th>Status</th><th>Payment</th></tr>'+
+      '<th>Lines</th><th class="n">Claimed</th><th class="n">Approved</th><th>Status</th><th>Manager remarks</th><th>Payment</th></tr>'+
       r.rows.map(y=>{
         const st=claimStage(y), pay=(y.pay&&y.pay.status)||"Pending";
         const cid="cl-"+cssSafe(y.id);
@@ -1502,9 +1679,10 @@ async function renderTeamReport(){
           '<td class="n">'+money(y.claimed)+'</td>'+
           '<td class="n">'+(stageAmt(y.approved)?money(y.approved):"—")+'</td>'+
           '<td><span style="font-weight:700;color:'+st.c+'">'+esc(st.t)+'</span></td>'+
+          '<td class="trRem">'+trRemarkCell(y)+'</td>'+
           '<td>'+esc(pay)+((y.pay&&y.pay.date)?" · "+dd(y.pay.date):"")+'</td></tr>'+
           '<tr class="tr-cdetail" id="'+cid+'" style="display:none">'+
-            '<td colspan="8" style="background:#f7fbfd;padding:8px">'+trClaimLines(y)+'</td></tr>';
+            '<td colspan="9" style="background:#f7fbfd;padding:8px">'+trClaimLines(y)+'</td></tr>';
       }).join("")+'</table>'
     : '<div class="empty" style="margin:0"><b>No claims in this period</b>Widen the dates to see more.</div>';
 
@@ -2215,6 +2393,7 @@ async function onSubmitClaim(){
         changed.push("line "+(i+1)+" ("+esc(it.cat)+") "+money(wasClaimed)+" → "+money(it.amt));
       }
       it.prevAmt = wasClaimed!=null ? wasClaimed : (it.prevAmt!=null ? it.prevAmt : Number(it.amt)||0);
+      archiveLineDecs(it,prev.rev||1,wasClaimed);
       delete it.rmDec; delete it.rmAmt; delete it.rmRem;
       delete it.rgDec; delete it.rgAmt; delete it.rgRem;
     });
@@ -2313,6 +2492,7 @@ async function doResubmit(sc,id){
     if(L.slab){ it.km=L.km; it.rate=L.rate; }
     if(Math.round(L.amt*100)!==Math.round(was*100))
       changed.push("line "+(L.i+1)+" ("+it.cat+") "+money(was)+" → "+money(L.amt));
+    archiveLineDecs(it,r.rev||1,was);
     it.amt=L.amt; it.prevAmt=was;
     delete it.rmDec; delete it.rmAmt; delete it.rmRem;
     delete it.rgDec; delete it.rgAmt; delete it.rgRem;
@@ -2389,6 +2569,16 @@ function actingStage(r){
   return null;
 }
 /* The decision a line already carries, latest stage first. */
+/* Before a resubmitted claim is judged afresh, the decisions on each line are moved to
+   it.decHist instead of being deleted, so every line remark ever made stays readable. */
+function archiveLineDecs(it,round,was){
+  const h=Array.isArray(it.decHist)?it.decHist:[];
+  [["rm","Reporting Manager"],["rg","Regional Manager"]].forEach(([k,stage])=>{
+    if(it[k+"Dec"]) h.push({round:round,stage:stage,dec:it[k+"Dec"],amt:it[k+"Amt"],rem:it[k+"Rem"]||"",
+                            was:was!=null?was:(Number(it.amt)||0)});
+  });
+  if(h.length) it.decHist=h;
+}
 function lineDec(it){
   if(it.rgDec) return {stage:"Regional Manager",dec:it.rgDec,rem:it.rgRem||"",amt:it.rgAmt};
   if(it.rmDec) return {stage:"Reporting Manager",dec:it.rmDec,rem:it.rmRem||"",amt:it.rmAmt};
@@ -3025,8 +3215,13 @@ function buildHoFilters(){
   /* A new filter is a new question, so the fold state starts afresh: a short filtered
      list opens on sight. The state is only kept across actions, where it matters. */
   const hoRefilter=()=>{ Object.keys(HO_OPEN).forEach(k=>delete HO_OPEN[k]); refresh(); };
-  ["hEmp","hZone","hBranch","hRm","hStatus","hPay","hFrom","hTo"].forEach(i=>$(i).addEventListener("change",hoRefilter));
-  $("hReset").addEventListener("click",()=>{ ["hEmp","hZone","hBranch","hRm","hStatus","hPay","hFrom","hTo"].forEach(i=>$(i).value=""); refresh(); });
+  ["hEmp","hZone","hBranch","hRm","hStatus","hPay","hMonth","hFrom","hTo"].forEach(i=>$(i).addEventListener("change",hoRefilter));
+  /* picking a claim month also points the food report at that month */
+  $("hMonth").addEventListener("change",()=>{
+    const m=$("hMonth").value; if(!m||!$("foodFrom")) return;
+    $("foodFrom").value=m+"-01"; $("foodTo").value=m+"-"+pad(new Date(+m.slice(0,4),+m.slice(5,7),0).getDate());
+  });
+  $("hReset").addEventListener("click",()=>{ ["hEmp","hZone","hBranch","hRm","hStatus","hPay","hMonth","hFrom","hTo"].forEach(i=>$(i).value=""); refresh(); });
 }
 /* Wired once at load so the buttons work whenever the HO tab is reachable. */
 /* Everyone can export, but only what their role already lets them see:
@@ -3065,6 +3260,8 @@ function wireExportButtons(){
   bind("xlPay",     ()=>runExport(exportPayment,"Payment file",   true,  ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
   bind("xlCrm",     ()=>runExport(exportCrm,    "CRM format file",false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
   bind("xlTat",     ()=>runExport(exportTat,    "TAT report",     false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
+  if($("foodFrom")&&!$("foodFrom").value){ const d=foodDefaultRange(); $("foodFrom").value=d[0]; $("foodTo").value=d[1]; }
+  bind("xlFood", exportFoodReport);
   bind("mineXlPay", ()=>runExport(exportPayment,"Payment file",   true,  scopeMine, "your own claims", ME));
   bind("mineXlCrm", ()=>runExport(exportCrm,    "CRM format file",false, scopeMine, "your own claims", ME));
   bind("chkXlPay",  ()=>runExport(exportPayment,"Payment file",   true,  scopeCheck,   "the claims you check", "Check_"+ME));
@@ -3097,8 +3294,8 @@ function runExport(fn,label,approvedOnly,scope,scopeName,tag){
       "\n\nOne of the claims in view is missing data. Narrow the filters to find it, or send this message to IT.");
   }
 }
-function hoFilter(list){
-  const v=i=>$(i)?$(i).value:"";
+function hoFilter(list,noDates){
+  const v=i=>(noDates&&(i==="hFrom"||i==="hTo"||i==="hMonth"))?"":($(i)?$(i).value:"");
   return list.filter(r=>{
     if(r.status===ST.DRAFT) return false;
     if(v("hEmp")&&r.by!==v("hEmp")) return false;
@@ -3111,6 +3308,7 @@ function hoFilter(list){
     else if(hs==="__done"){ if(r.status!==ST.PAID&&r.status!==ST.CLOSED) return false; }
     else if(hs&&r.status!==hs) return false;
     if(v("hPay")&&((r.pay&&r.pay.status)||"")!==v("hPay")) return false;
+    if(v("hMonth")&&(dkey(r.claimDate||r.perFrom)||"").slice(0,7)!==v("hMonth")) return false;
     const ap=((Array.isArray(r.trail)?r.trail:[]).filter(t=>String(t&&t.act||"")==="Approved").pop()||{}).ts;
     if(v("hFrom")&&(!ap||dkey(ap)<dkey(v("hFrom")))) return false;
     if(v("hTo")&&(!ap||dkey(ap)>dkey(v("hTo")))) return false;
@@ -3169,24 +3367,44 @@ const xesc = s => String(s==null?"":s)
   .replace(/"/g,"&quot;").replace(/\x00-\x08\x0B\x0C\x0E-\x1F/g,"");
 const colName = n => { let s=""; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=(n-m-1)/26; } return s; };
 
-/* rows: array of arrays. Each cell is a value, or {v:value, s:styleIndex}. */
-function sheetXml(rows, widths, filter){
+/* rows: array of arrays. Each cell is a value, or {v:value, s:styleIndex, f:formula}.
+   A formula cell carries the value it evaluates to, so the sheet shows its figures even
+   in a previewer that does not recalculate; Excel recalculates it on opening.
+   o (optional): freeze "B8" or false · merges ["A1:J1"] · heights {1:22} ·
+   autoFilter "A5:N80" · dataBars ["E6:E24"]. Without o a sheet behaves exactly as before. */
+function sheetXml(rows, widths, filter, o){
+  o=o||{};
+  let pane='<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>';
+  if(o.freeze===false) pane='';
+  else if(o.freeze){
+    const m=/^([A-Z]+)(\d+)$/.exec(o.freeze);
+    let xs=0; for(const ch of m[1]) xs=xs*26+(ch.charCodeAt(0)-64); xs-=1;
+    const ys=Number(m[2])-1;
+    pane='<pane'+(xs?' xSplit="'+xs+'"':'')+(ys?' ySplit="'+ys+'"':'')+' topLeftCell="'+o.freeze+'" activePane="'+
+      (xs&&ys?"bottomRight":ys?"bottomLeft":"topRight")+'" state="frozen"/>';
+  }
   let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
-    '<sheetViews><sheetView workbookViewId="0">'+
-    '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'+
-    '</sheetView></sheetViews>';
+    '<sheetViews><sheetView workbookViewId="0">'+pane+'</sheetView></sheetViews>';
   if(widths&&widths.length){
     x+='<cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols>';
   }
   x+='<sheetData>';
   rows.forEach((row,ri)=>{
-    x+='<row r="'+(ri+1)+'">';
+    const ht=o.heights&&o.heights[ri+1];
+    x+='<row r="'+(ri+1)+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>';
     row.forEach((cell,ci)=>{
       const obj = (cell&&typeof cell==="object"&&!(cell instanceof Date)) ? cell : {v:cell,s:0};
       const ref = colName(ci+1)+(ri+1);
       const st  = obj.s ? ' s="'+obj.s+'"' : '';
       const v   = obj.v;
+      if(obj.f){
+        const num = typeof v==="number"&&isFinite(v);
+        /* the file format stores a formula without its leading "=" */
+        x+='<c r="'+ref+'"'+st+(num?'':' t="str"')+'><f>'+xesc(String(obj.f).replace(/^=/,""))+'</f>'+
+           (num?'<v>'+v+'</v>':'<v>'+xesc(v==null?"":v)+'</v>')+'</c>';
+        return;
+      }
       if(v===null||v===undefined||v===""){ x+='<c r="'+ref+'"'+st+'/>'; return; }
       if(typeof v==="number"&&isFinite(v)){ x+='<c r="'+ref+'"'+st+'><v>'+v+'</v></c>'; return; }
       x+='<c r="'+ref+'"'+st+' t="inlineStr"><is><t xml:space="preserve">'+xesc(v)+'</t></is></c>';
@@ -3201,19 +3419,36 @@ function sheetXml(rows, widths, filter){
     x+='</sheetData><autoFilter ref="A1:'+colName(ncol)+last+'"/></worksheet>';
     return x;
   }
-  return x+'</sheetData></worksheet>';
+  x+='</sheetData>';
+  if(o.autoFilter) x+='<autoFilter ref="'+o.autoFilter+'"/>';
+  if(o.merges&&o.merges.length)
+    x+='<mergeCells count="'+o.merges.length+'">'+o.merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'</mergeCells>';
+  (o.dataBars||[]).forEach((ref,i)=>{
+    x+='<conditionalFormatting sqref="'+ref+'"><cfRule type="dataBar" priority="'+(i+1)+'"><dataBar>'+
+       '<cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule></conditionalFormatting>';
+  });
+  return x+'</worksheet>';
 }
 
 /* 0 plain · 1 header · 2 branch subtotal · 3 grand total · 4 plain bordered */
 const STYLES_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
 '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
-'<fonts count="4">'+
+'<numFmts count="5">'+
+ '<numFmt numFmtId="164" formatCode="#,##0;[Red]\\-#,##0;\\-"/>'+
+ '<numFmt numFmtId="165" formatCode="0.0%;[Red]\\-0.0%;\\-"/>'+
+ '<numFmt numFmtId="166" formatCode="0.0%"/>'+
+ '<numFmt numFmtId="167" formatCode="#,##0.0"/>'+
+ '<numFmt numFmtId="168" formatCode="dd\\-mmm\\-yyyy"/>'+
+'</numFmts>'+
+'<fonts count="6">'+
  '<font><sz val="10"/><name val="Calibri"/></font>'+
  '<font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Calibri"/></font>'+
  '<font><b/><sz val="10"/><name val="Calibri"/></font>'+
  '<font><b/><color rgb="FF0A6B42"/><sz val="10"/><name val="Calibri"/></font>'+
+ '<font><b/><color rgb="FFFFFFFF"/><sz val="12"/><name val="Calibri"/></font>'+
+ '<font><color rgb="FF555555"/><sz val="10"/><name val="Calibri"/></font>'+
 '</fonts>'+
-'<fills count="7">'+
+'<fills count="8">'+
  '<fill><patternFill patternType="none"/></fill>'+
  '<fill><patternFill patternType="gray125"/></fill>'+
  '<fill><patternFill patternType="solid"><fgColor rgb="FF1E5FA8"/><bgColor indexed="64"/></patternFill></fill>'+
@@ -3221,13 +3456,14 @@ const STYLES_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
  '<fill><patternFill patternType="solid"><fgColor rgb="FFE2F5EC"/><bgColor indexed="64"/></patternFill></fill>'+
  '<fill><patternFill patternType="solid"><fgColor rgb="FFDCEAF6"/><bgColor indexed="64"/></patternFill></fill>'+
  '<fill><patternFill patternType="solid"><fgColor rgb="FFF4F8FB"/><bgColor indexed="64"/></patternFill></fill>'+
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFF99"/><bgColor indexed="64"/></patternFill></fill>'+
 '</fills>'+
 '<borders count="2"><border/>'+
  '<border><left style="thin"><color rgb="FFC9DAE6"/></left><right style="thin"><color rgb="FFC9DAE6"/></right>'+
  '<top style="thin"><color rgb="FFC9DAE6"/></top><bottom style="thin"><color rgb="FFC9DAE6"/></bottom></border>'+
 '</borders>'+
 '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
-'<cellXfs count="7">'+
+'<cellXfs count="27">'+
  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1">'+
    '<alignment vertical="center" wrapText="1"/></xf>'+
@@ -3236,6 +3472,26 @@ const STYLES_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'+
  '<xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'+
  '<xf numFmtId="0" fontId="2" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'+
+'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'+
+'<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="168" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="3" fontId="3" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="164" fontId="3" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="165" fontId="3" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="166" fontId="3" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="167" fontId="3" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="2" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="3" fontId="2" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'+
 '</cellXfs>'+
 '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
 '</styleSheet>';
@@ -3262,7 +3518,8 @@ function xlsxDownload(fileName, sheets){
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '+
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+
     sheets.map((s,i)=>'<sheet name="'+xesc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join("")+
-    '</sheets></workbook>')});
+    '</sheets>'+(sheets.some(s=>s.rows.some(r=>r.some(c=>c&&typeof c==="object"&&c.f)))?'<calcPr calcId="191029" fullCalcOnLoad="1"/>':'')+
+    '</workbook>')});
   parts.push({name:"xl/_rels/workbook.xml.rels", bytes:utf8(
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
@@ -3271,7 +3528,7 @@ function xlsxDownload(fileName, sheets){
     '</Relationships>')});
   parts.push({name:"xl/styles.xml", bytes:utf8(STYLES_XML)});
   sheets.forEach((s,i)=>parts.push({name:"xl/worksheets/sheet"+(i+1)+".xml",
-    bytes:utf8(sheetXml(s.rows, s.widths, s.filter))}));
+    bytes:utf8(sheetXml(s.rows, s.widths, s.filter, s.opt))}));
 
   const blob=new Blob([zipStore(parts)],
     {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
@@ -3282,6 +3539,363 @@ function xlsxDownload(fileName, sheets){
   a.href=url; a.download=file; a.style.display="none";
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },5000);
+}
+
+/* ================= FOOD EXPENSE ANALYSIS (HO ADMIN) =================
+   The month-by-month food report, in the layout HO Admin already uses: an overview with
+   changes and observations, band summaries by zone and branch, zone / branch / engineer
+   sheets, every food line, and notes. It covers the claim dates chosen beside the button
+   and honours the HO Admin filters above it, except Approved From / To, because this
+   report is about when the expense happened, not when it was approved.
+
+   Every food line is placed in a band by the engineer's TOTAL kilometres that day across
+   all travel modes. That day total is taken from every live claim, so narrowing the claim
+   status filter never moves a day from one band to another. */
+const FOOD_MODE_RX=/^(breakfast|lunch|dinner|food|restaurants?|tea\s*-\s*snack)$/i;
+const isFoodLine = it => !!it && (it.cat==="Food" || FOOD_MODE_RX.test(String(it.mode||"").trim()));
+const lineRejected = it => { const d=lineDec(it); return !!(d&&d.dec==="Rejected"); };
+const FOOD_BANDS=[["lo","0-100 KM"],["mid","101-150 KM"],["hi","More than 150 KM"]];
+const foodBand = km => km<=100 ? "lo" : (km<=150 ? "mid" : "hi");
+
+/* the last three complete months, as the report was first produced */
+function foodDefaultRange(){
+  const t=new Date(), end=new Date(t.getFullYear(),t.getMonth(),0);
+  return [ymd(new Date(end.getFullYear(),end.getMonth()-2,1)), ymd(end)];
+}
+/* calendar months touched by the range; a month cut by the range says which days it holds */
+function foodMonths(from,to){
+  const out=[]; let y=+from.slice(0,4), m=+from.slice(5,7);
+  const ey=+to.slice(0,4), em=+to.slice(5,7);
+  const oneYear = from.slice(0,4)===to.slice(0,4);
+  while(y<ey||(y===ey&&m<=em)){
+    const key=y+"-"+pad(m), first=key+"-01", last=key+"-"+pad(new Date(y,m,0).getDate());
+    const a=first<from?from:first, b=last>to?to:last;
+    const base=MON3[m-1]+"'"+String(y).slice(2);
+    out.push({key:key, short:oneYear?MON3[m-1]:base, upper:MON3[m-1].toUpperCase(), y:y,
+              lbl: base+((a!==first||b!==last)?" ("+a.slice(8)+"–"+b.slice(8)+")":"")});
+    m++; if(m>12){ m=1; y++; }
+  }
+  return out;
+}
+function hoFilterSummary(){
+  const out=[];
+  [["hEmp","Employee"],["hZone","Zone"],["hBranch","Branch"],["hRm","Reporting Manager"],
+   ["hStatus","Claim status"],["hPay","Payment status"]].forEach(([id,l])=>{
+    const el=$(id);
+    if(el&&el.value) out.push(l+": "+(((el.selectedOptions||[])[0]||{}).textContent||el.value));
+  });
+  return out;
+}
+const xlSerial = iso => (Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))-Date.UTC(1899,11,30))/864e5;
+const r2 = x => Math.round((Number(x)||0)*100)/100;
+const pctTxt = x => (x>0?"+":"")+(Math.round(x*1000)/10).toFixed(1)+"%";
+const andList = a => a.length<2 ? a.join("") : a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+
+function buildFoodReport(from,to){
+  const months=foodMonths(from,to), N=months.length, mi={};
+  months.forEach((m,i)=>{ mi[m.key]=i; });
+  const keepRej = ($("hStatus")&&$("hStatus").value)===ST.REJ;
+  const live = r => r.status!==ST.DRAFT && (keepRej || !isRejected(r.status));
+  const scoped = hoFilter(MEM||[], true).filter(live);
+
+  /* each engineer's kilometres per day, from every live claim */
+  const dayKm={};
+  (MEM||[]).filter(live).forEach(r=>(Array.isArray(r.items)?r.items:[]).forEach(it=>{
+    if(it.cat!=="Travel"||lineRejected(it)) return;
+    const d=dkey(it.date||r.claimDate||r.perFrom); if(!d) return;
+    const k=cleanCode(r.by)+"|"+d; dayKm[k]=(dayKm[k]||0)+(Number(it.km)||0);
+  }));
+
+  const blank=()=>({food:0,total:0,lo:0,mid:0,hi:0,nokm:0,lines:0,fdays:{},feng:{},aeng:{},has:false});
+  const series=()=>months.map(blank);
+  const ALL=series(), Z={}, B={}, E={}, info={}, zoneOfB={};
+  const lines=[]; let noLines=0;
+  scoped.forEach(r=>{
+    const items=Array.isArray(r.items)?r.items:[];
+    const by=cleanCode(r.by), emp=EMP[by]||{};
+    const z=r.zone||emp.z||"Not recorded", b=r.branch||emp.b||"Not recorded";
+    if(!items.length){ const d=dkey(r.claimDate||r.perFrom); if(d&&d>=from&&d<=to) noLines++; return; }
+    zoneOfB[b]=zoneOfB[b]||z;
+    items.forEach(it=>{
+      if(lineRejected(it)) return;
+      const d=dkey(it.date||r.claimDate||r.perFrom); if(!d||d<from||d>to) return;
+      const i=mi[d.slice(0,7)]; if(i===undefined) return;
+      const amt=Number(it.amt)||0, key=by+"|"+d, km=dayKm[key]||0, band=foodBand(km), food=isFoodLine(it);
+      info[by]=info[by]||{name:r.name||emp.n||by, branch:b, zone:z};
+      [ALL[i],(Z[z]=Z[z]||series())[i],(B[b]=B[b]||series())[i],(E[by]=E[by]||series())[i]].forEach(t=>{
+        t.has=true; t.total+=amt; t.aeng[by]=1;
+        if(food){ t.food+=amt; t[band]+=amt; if(km===0) t.nokm+=amt; t.lines++;
+                  t.fdays[key]={b:band,n:km===0}; t.feng[by]=1; }
+      });
+      if(food) lines.push({m:months[i].lbl, d:d, z:z, b:b, eng:info[by].name, by:by,
+        ticket:lineRef(r,it,"ticket"), cust:it.custName||r.custName||"", cat:it.cat||"",
+        mode:[it.mode,it.desc].filter(x=>x&&String(x).trim()).join(" · "), amt:amt, km:km,
+        band:FOOD_BANDS.find(x=>x[0]===band)[1], status:r.status||"", no:r.no||""});
+    });
+  });
+  const finish=t=>{ const ds=Object.values(t.fdays);
+    t.fd=ds.length; t.fdlo=ds.filter(x=>x.b==="lo").length; t.fdmid=ds.filter(x=>x.b==="mid").length;
+    t.fdhi=ds.filter(x=>x.b==="hi").length; t.fdno=ds.filter(x=>x.n).length;
+    t.fe=Object.keys(t.feng).length; t.ae=Object.keys(t.aeng).length; };
+  ALL.forEach(finish); [Z,B,E].forEach(o=>Object.values(o).forEach(s=>s.forEach(finish)));
+  const sumFood=s=>s.reduce((a,t)=>a+t.food,0);
+  const byFood=o=>Object.keys(o).sort((a,b)=>sumFood(o[b])-sumFood(o[a])||a.localeCompare(b));
+
+  const L=colName, C=(v,s,f)=>f?{v:v,s:s,f:f}:{v:v,s:s};
+  const fill=(n,s)=>Array.from({length:n},()=>C("",s));
+  const span = N<=3 ? (months.every(m=>m.y===months[0].y)
+                        ? months.map(m=>m.upper).join(", ")+" "+months[0].y
+                        : months.map(m=>m.upper+" "+m.y).join(", "))
+                    : months[0].upper+" "+months[0].y+"–"+months[N-1].upper+" "+months[N-1].y;
+  const spanShort = N===1 ? months[0].upper+" "+months[0].y
+                    : (months[0].y===months[N-1].y ? months[0].upper+"–"+months[N-1].upper+" "+months[0].y
+                                                    : months[0].upper+" "+months[0].y+"–"+months[N-1].upper+" "+months[N-1].y);
+  const filters=hoFilterSummary();
+  const scopeTxt=(filters.length?filters.join(" · "):"All branches")+" — Food lines only, banded by the engineer's total KM that day";
+  const last=N-1, prev=N-2;
+  const chgHead=N>1?["Change "+months[last].short+" vs "+months[prev].short,"% "+months[last].short+" vs "+months[prev].short]:[];
+
+  /* ---------------- 1. Food Overview ---------------- */
+  const ovCols = 1+N+(N>1?2*(N-1)+2:0);
+  const ov=[], ovMerge=[], ovH={1:21.95,7:30};
+  ov.push([C("PROSTARM FOOD EXPENSE — "+(N===1?"MONTHLY":N+"-MONTH")+" ANALYSIS ("+spanShort+")",7)].concat(fill(ovCols-1,7)));
+  ovMerge.push("A1:"+L(ovCols)+"1");
+  [["Months compared", andList(months.map(m=>m.lbl))+" ("+dd(from)+" to "+dd(to)+")"],
+   ["Sources","Claim book in the application at the time of download — drafts, rejected claims and lines an approver rejected are excluded"+(keepRej?" (Rejected claims included, as Claim Status is set to Rejected)":"")],
+   ["Scope",scopeTxt],
+   ["Generated",dd(todayISO())]].forEach(([k,v],i)=>{
+     ov.push([C(k,2),C(v,4)].concat(fill(ovCols-2,4))); ovMerge.push("B"+(i+2)+":"+L(ovCols)+(i+2));
+  });
+  ov.push([]);
+  const head=["Metric"].concat(months.map(m=>m.lbl));
+  for(let i=1;i<N;i++) head.push("Change "+months[i].short+" vs "+months[i-1].short,"% "+months[i].short+" vs "+months[i-1].short);
+  if(N>1) head.push(N+"-Month Average",months[last].short+" vs "+N+"-Mo Avg");
+  ov.push(head.map(h=>C(h,10)));
+  const div=(a,b)=>b?a/b:0;
+  const M=[ /* label, label style, kind, value(t), formula(col) relative to rows 8.. */
+    ["Food Expense (₹)",3,"num",t=>r2(t.food),null,true],
+    ["Total Expense (₹)",6,"num",t=>r2(t.total)],
+    ["Food share of Expense",6,"pct",t=>div(t.food,t.total),c=>"=IFERROR("+c+"8/"+c+"9,0)"],
+    ["Food Exp Charged - Engineer Travel in a day from 0-100 KM",6,"num",t=>r2(t.lo)],
+    ["Food Exp Charged - Engineer Travel in a day from 101-150 KM",6,"num",t=>r2(t.mid)],
+    ["Food Exp Charged - Engineer Travel in a day more than 150 KM",6,"num",t=>r2(t.hi)],
+    ["   of which Food on days with no KM recorded (₹)",22,"num",t=>r2(t.nokm)],
+    ["Food lines claimed",6,"num",t=>t.lines],
+    ["Engineer-days with Food",6,"num",t=>t.fd],
+    ["   Food-days at 0-100 KM",22,"num",t=>t.fdlo],
+    ["   Food-days at 101-150 KM",22,"num",t=>t.fdmid],
+    ["   Food-days at more than 150 KM",22,"num",t=>t.fdhi],
+    ["   Food-days with no KM recorded",22,"num",t=>t.fdno],
+    ["No of Engineer Claim Food",6,"num",t=>t.fe],
+    ["Active Engineers",6,"num",t=>t.ae],
+    ["% of Engineers claiming Food",6,"pct",t=>div(t.fe,t.ae),c=>"=IFERROR("+c+"21/"+c+"22,0)"],
+    ["Avg Food per Food-day (₹)",6,"num",t=>div(t.food,t.fd),c=>"=IFERROR("+c+"8/"+c+"16,0)"],
+    ["Avg Food per Engineer claiming (₹)",6,"num",t=>div(t.food,t.fe),c=>"=IFERROR("+c+"8/"+c+"21,0)"],
+    ["Share of Food on days above 150 KM",6,"pct",t=>div(t.hi,t.food),c=>"=IFERROR("+c+"13/"+c+"8,0)"],
+    ["Share of Food on days with no KM recorded",6,"pct",t=>div(t.nokm,t.food),c=>"=IFERROR("+c+"14/"+c+"8,0)"]
+  ];
+  M.forEach(([lbl,ls,kind,val,fml,green],k)=>{
+    const r=8+k, vals=ALL.map(val);
+    const sv = green ? (kind==="pct"?20:17) : (kind==="pct"?14:11);
+    const sc = green ? 18 : 12, sp = green ? 19 : 13;
+    const row=[C(lbl,ls)].concat(vals.map((v,i)=>C(v,sv,fml?fml(L(2+i)):null)));
+    for(let i=1;i<N;i++){
+      const cu=L(2+i)+r, pv=L(1+i)+r, a=vals[i], b=vals[i-1];
+      row.push(C(a-b, kind==="pct"?sp:sc, "="+cu+"-"+pv));
+      row.push(C(b?(a-b)/b:"", sp, "=IFERROR(("+cu+"-"+pv+")/"+pv+",\"\")"));
+    }
+    if(N>1){
+      const avg=vals.reduce((x,y)=>x+y,0)/N, ac=L(2+N+2*(N-1))+r;
+      row.push(C(avg, sv, "=AVERAGE(B"+r+":"+L(1+N)+r+")"));
+      row.push(C(avg?vals[last]/avg-1:"", sp, "=IFERROR("+L(1+N)+r+"/"+ac+"-1,\"\")"));
+    }
+    ov.push(row);
+  });
+  ov.push([C("Negative changes are shown in red. The three KM bands add up to Food Expense; ratios and changes are live formulas.",8)].concat(fill(ovCols-1,8)));
+  ovMerge.push("A28:"+L(ovCols)+"28");
+  ov.push([]);
+  ov.push([C("Key observations",2)]);
+  /* observations, written from the figures above */
+  const obs=[];
+  const fm=t=>money(Math.round(t));
+  const totFood=ALL.reduce((a,t)=>a+t.food,0);
+  if(!totFood){ obs.push("No food lines in "+andList(months.map(m=>m.lbl))+" for the filters chosen."); }
+  else {
+    obs.push("Food spend: "+ALL.map((t,i)=>fm(t.food)+" ("+months[i].lbl+(i&&ALL[i-1].food?", "+pctTxt((t.food-ALL[i-1].food)/ALL[i-1].food):"")+")").join(", ")+
+      " — about "+(Math.round(div(ALL[last].food,ALL[last].total)*1000)/10).toFixed(1)+"% of total expense in "+months[last].lbl+".");
+    obs.push("Food charged on days above 150 KM was "+andList(ALL.map((t,i)=>Math.round(div(t.hi,t.food)*100)+"%"+(i?"":" of food spend")+" in "+months[i].lbl))+".");
+    const brNo=Object.keys(B).map(k=>[k,B[k].reduce((a,t)=>a+t.nokm,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    obs.push("Food on days with no KM recorded: "+andList(ALL.map((t,i)=>fm(t.nokm)+" ("+t.fdno+" engineer-day"+(t.fdno===1?"":"s")+") in "+months[i].lbl))+"."+
+      (brNo.length?" Most over the period: "+brNo.map(x=>x[0]+" ("+fm(x[1])+")").join(", ")+".":""));
+    obs.push("Engineers claiming food: "+ALL.map((t,i)=>t.fe+" of "+t.ae+" ("+months[i].lbl+")").join(", ")+".");
+    const topB=byFood(B).filter(k=>sumFood(B[k])>0).slice(0,3), topE=byFood(E).filter(k=>sumFood(E[k])>0).slice(0,3);
+    obs.push("Highest food spend over the period by branch: "+topB.map(k=>k+" ("+fm(sumFood(B[k]))+")").join(", ")+
+      "; by engineer: "+topE.map(k=>info[k].name+" ("+k+", "+fm(sumFood(E[k]))+")").join(", ")+".");
+  }
+  obs.forEach((t,i)=>{
+    const r=31+i; ov.push([C((i+1)+". "+t,26)].concat(fill(ovCols-1,26)));
+    ovMerge.push("A"+r+":"+L(ovCols)+r);
+    ovH[r]=Math.max(27.95, Math.ceil(t.length/(ovCols>6?150:90))*14);
+  });
+  const ovW=[56].concat(months.map(()=>12));
+  for(let i=1;i<N;i++) ovW.push(13,11);
+  if(N>1) ovW.push(13,12);
+
+  /* ---------------- 2 & 3. Band summaries ---------------- */
+  const bandSheet=(name,head,ent,order,word)=>{
+    const rows=[[C(head,10)].concat(months.map(m=>C(m.lbl,10)))], grp=[];
+    order.forEach(k=>{
+      const r0=rows.length+1; grp.push(r0);
+      rows.push([C(k,23)].concat(ent[k].map((t,i)=>C(r2(t.lo+t.mid+t.hi),24,"=SUM("+L(2+i)+(r0+1)+":"+L(2+i)+(r0+3)+")"))));
+      FOOD_BANDS.forEach(([bk,bl])=>rows.push([C(bl+" day (₹)",25)].concat(ent[k].map(t=>C(r2(t[bk]),11)))));
+    });
+    rows.push([C("Total",3)].concat(months.map((m,i)=>C(r2(order.reduce((a,k)=>a+ent[k][i].food,0)),17,
+      grp.length?"="+grp.map(r=>L(2+i)+r).join("+"):null))));
+    rows.push([]);
+    const nr=rows.length+1;
+    rows.push([C("Each "+word+" row (yellow) is the total of the three bands beneath it. Bands are set by the engineer's total KM on that date across all travel modes; 0-100 KM includes days with no KM recorded.",8)]);
+    return {name:name, rows:rows, widths:[30].concat(months.map(()=>14)),
+            opt:{freeze:"B2", heights:{1:30}, merges:["A"+nr+":"+L(Math.max(2,1+N))+nr]}};
+  };
+  const zOrder=byFood(Z), bOrder=byFood(B);
+
+  /* ---------------- 4-6. Zone / Branch / Engineer wise ---------------- */
+  const wideSheet=(name,title,note,lead,leadW,keys,ent,leadOf,withEng)=>{
+    const blocks=[["Food Expense (₹)","food",true],["0-100 KM day (₹)","lo"],["101-150 KM day (₹)","mid"],
+      ["More than 150 KM day (₹)","hi"],["of which no KM recorded (₹)","nokm"],["Engineer-days with Food","fd"],
+      ["Avg Food per Food-day (₹)","avg"],["Total Expense (₹)","total"],["Food share of Expense","share"]];
+    if(withEng) blocks.push(["No of Engineer Claim Food","fe"]);
+    const nl=lead.length, pos={}; let c=nl+1;
+    blocks.forEach(b=>{ pos[b[1]]=c; c+=N+(b[2]&&N>1?2:0); });
+    const lastCol=c-1;
+    const r4=lead.map(h=>C(h,10)), r5=lead.map(()=>C("",10)), merges=lead.map((h,i)=>L(i+1)+"4:"+L(i+1)+"5");
+    blocks.forEach(b=>{
+      const w=N+(b[2]&&N>1?2:0), p=pos[b[1]];
+      r4.push(C(b[0],10)); for(let i=1;i<w;i++) r4.push(C("",10));
+      if(w>1) merges.push(L(p)+"4:"+L(p+w-1)+"4");
+      months.forEach(m=>r5.push(C(m.lbl,10)));
+      if(b[2]&&N>1) r5.push(C(chgHead[0],10),C(chgHead[1],10));
+    });
+    const rows=[[C(title,7)].concat(fill(lastCol-1,7)),[C(note,8)],[],r4,r5];
+    const first=6, lastRow=first+keys.length-1;
+    const colSum={};  /* cached totals, summed from the rows shown */
+    keys.forEach((k,ix)=>{
+      const r=first+ix, s=ent[k], row=leadOf(k).map(v=>C(v,4));
+      const put=(key,i,v,st,f)=>{ row[pos[key]+i-1]=C(v,st,f); if(typeof v==="number") colSum[key+i]=(colSum[key+i]||0)+v; };
+      months.forEach((m,i)=>{
+        const t=s[i], h=t.has;
+        ["food","lo","mid","hi","nokm","total"].forEach(key=>put(key,i,h?r2(t[key]):"",11));
+        put("fd",i,h?t.fd:"",11);
+        if(withEng) put("fe",i,h?t.fe:"",11);
+        const F=L(pos.food+i)+r;
+        put("avg",i,(h&&t.fd)?t.food/t.fd:"",11,'=IF(OR('+F+'="",N('+L(pos.fd+i)+r+')=0),"",'+F+"/"+L(pos.fd+i)+r+")");
+        put("share",i,(h&&t.total)?t.food/t.total:"",14,'=IF(OR('+F+'="",N('+L(pos.total+i)+r+')=0),"",'+F+"/"+L(pos.total+i)+r+")");
+      });
+      if(N>1){
+        const cu=L(pos.food+last)+r, pv=L(pos.food+prev)+r, a=Number(s[last].food)||0, b=Number(s[prev].food)||0;
+        row[pos.food+N-1]=C(r2(a-b),12,"=N("+cu+")-N("+pv+")");
+        row[pos.food+N]=C(b?(a-b)/b:"",13,'=IF(N('+pv+')=0,"",(N('+cu+")-N("+pv+"))/N("+pv+"))");
+      }
+      for(let i=0;i<lastCol;i++) if(!row[i]) row[i]=C("",4);
+      rows.push(row);
+    });
+    const tr=lastRow+1, tot=[C("Total",3)].concat(fill(nl-1,3));
+    const S=(key,i)=>{ const col=L(pos[key]+i); return C(r2(colSum[key+i]||0),17,keys.length?"=SUM("+col+first+":"+col+lastRow+")":null); };
+    months.forEach((m,i)=>{
+      ["food","lo","mid","hi","nokm","fd","total"].concat(withEng?["fe"]:[]).forEach(key=>{ tot[pos[key]+i-1]=S(key,i); });
+      const f=colSum["food"+i]||0, d=colSum["fd"+i]||0, t=colSum["total"+i]||0;
+      tot[pos.avg+i-1]=C(d?f/d:"",17,'=IFERROR('+L(pos.food+i)+tr+"/"+L(pos.fd+i)+tr+',"")');
+      tot[pos.share+i-1]=C(t?f/t:"",20,'=IFERROR('+L(pos.food+i)+tr+"/"+L(pos.total+i)+tr+',"")');
+    });
+    if(N>1){
+      const a=colSum["food"+last]||0, b=colSum["food"+prev]||0, cu=L(pos.food+last)+tr, pv=L(pos.food+prev)+tr;
+      tot[pos.food+N-1]=C(r2(a-b),18,"="+cu+"-"+pv);
+      tot[pos.food+N]=C(b?(a-b)/b:"",19,'=IFERROR(('+cu+"-"+pv+")/"+pv+',"")');
+    }
+    rows.push(tot);
+    const w=leadW.slice();
+    blocks.forEach(b=>{ months.forEach(()=>w.push(11)); if(b[2]&&N>1) w.push(13,11); });
+    return {name:name, rows:rows, widths:w,
+      opt:{freeze:L(nl+1)+"6", merges:merges, heights:{1:21.95,4:30,5:30},
+           autoFilter:"A5:"+L(lastCol)+Math.max(5,lastRow),
+           /* bars on the latest month's food, on the branch sheet, as in the original */
+           dataBars:(withEng&&keys.length)?[L(pos.food+last)+first+":"+L(pos.food+last)+lastRow]:[]}};
+  };
+  const engKeys=byFood(E).filter(k=>sumFood(E[k])>0);
+  const zoneSheet=wideSheet("Zone wise","FOOD EXPENSE — ZONE WISE ("+span+")",
+    "Zones in order of food spend over the period. The three KM-day bands add up to Food Expense.",
+    ["Zone"],[14],zOrder,Z,k=>[k],false);
+  const branchSheet=wideSheet("Branch wise","FOOD EXPENSE — BRANCH WISE ("+span+")",
+    "Branches in order of food spend over the period. A blank month means the branch had no claims that month.",
+    ["Zone","Branch"],[12,17],bOrder,B,k=>[zoneOfB[k]||"",k],true);
+  const engSheet=wideSheet("Engineer wise","FOOD EXPENSE — ENGINEER WISE ("+span+")",
+    "The "+engKeys.length+" engineer"+(engKeys.length===1?"":"s")+" who claimed food in at least one month, highest food spend first. Blank = no claims at all that month; 0 = claims but no food.",
+    ["Zone","Branch","Engineer","Emp ID"],[12,17,26,9],engKeys,E,k=>[info[k].zone,info[k].branch,info[k].name,k],false);
+
+  /* ---------------- 7. Food Lines ---------------- */
+  lines.sort((a,b)=>a.d.localeCompare(b.d)||a.b.localeCompare(b.b)||a.eng.localeCompare(b.eng));
+  const FH=["Month","Journey Date","Zone","Branch","Engineer","Emp ID","Ticket / Case No","Customer",
+    "Expense Type","Journey Mode / Description","Food Amount (₹)","Engineer's Day KM","Day KM Band","Approval Status","Claim No"];
+  const fl=[[C("FOOD EXPENSE — EVERY FOOD LINE COUNTED ("+span+")",7)].concat(fill(FH.length-1,7)),
+    [C("Day KM = the engineer's total KM on that date across all travel modes. Use the filters to check any figure in the other sheets.",8)],[],
+    FH.map(h=>C(h,10))];
+  lines.forEach(x=>fl.push([C(x.m,4),C(xlSerial(x.d),16),C(x.z,4),C(x.b,4),C(x.eng,4),C(x.by,4),C(x.ticket,4),
+    C(x.cust,4),C(x.cat,4),C(x.mode,4),C(r2(x.amt),15),C(r2(x.km),15),C(x.band,4),C(x.status,4),C(x.no,4)]));
+  const lr=4+lines.length, sumL=r2(lines.reduce((a,x)=>a+x.amt,0));
+  fl.push([C("Total",3)].concat(fill(8,3),[C("Total of visible lines →",3),
+    C(sumL,21,lines.length?"=SUBTOTAL(9,K5:K"+lr+")":null)],fill(4,3)));
+  const linesSheet={name:"Food Lines", rows:fl, widths:[8,12,11,16,26,9,14,26,12,24,13,12,16,30,24],
+    opt:{freeze:"A5", heights:{1:21.95,4:30}, autoFilter:"A4:O"+Math.max(4,lr)}};
+
+  /* ---------------- 8. Notes ---------------- */
+  const notes=[
+    ["Period", dd(from)+" to "+dd(to)+" — "+andList(months.map(m=>m.lbl))+". Months are calendar months; a month cut by the dates shows the days it covers."],
+    ["Filters", (filters.length?"HO Admin filters applied: "+filters.join("; ")+".":"No HO Admin filter set — all branches, engineers and statuses.")+
+      " Approved From / Approved To are not applied: this report goes by the date of the expense."],
+    ["Sources","The application's claim book at the time of download. Drafts are excluded, and so are rejected claims and lines an approver rejected"+(keepRej?" — except that Rejected claims are included here because Claim Status is set to Rejected":"")+"."],
+    ["Food lines","Every line with Expense Type Food, plus any line whose mode is Breakfast, Lunch, Dinner, Tea - Snack, Food or Restaurants. Amount = the line's claimed amount."],
+    ["Day KM bands","Each Food line is placed by the engineer's total KM on that date across all travel modes: 0-100 KM (including days with no KM recorded), 101-150 KM, or more than 150 KM. The three bands add up to Food Expense. Day KM is taken from every live claim, so the claim status filter never moves a day between bands."],
+    ["No KM recorded","Food on an engineer-day with no KM on any line — usually public transport entered without KM, or food claimed on a day with no travel line. It is part of the 0-100 KM band and also shown separately."],
+    ["Engineer-days with Food","Distinct engineer + date combinations with at least one Food line (two meals on one day count once). Avg Food per Food-day = Food Expense ÷ engineer-days with Food."],
+    ["Engineer wise","Only engineers with food in at least one month are listed ("+engKeys.length+" engineer"+(engKeys.length===1?"":"s")+"). The Food Lines sheet lists all "+lines.length+" food line"+(lines.length===1?"":"s")+" counted."],
+    ["Blank and zero","In the Zone, Branch and Engineer sheets a blank month means no claims at all that month; 0 means claims but no food."]
+  ];
+  if(noLines) notes.push(["Not counted",noLines+" claim(s) in the period carried no line detail when this report was built and are not counted. Press Refresh on HO Admin and download again."]);
+  const nt=[[C("HOW THIS FOOD ANALYSIS WAS BUILT",7),C("",7)],[]];
+  const ntH={1:21.95};
+  notes.forEach(([k,v],i)=>{ nt.push([C(k,2),C(v,9)]); ntH[i+3]=Math.max(15,Math.ceil(v.length/115)*14); });
+  const notesSheet={name:"Notes", rows:nt, widths:[22,120], opt:{freeze:false, merges:["A1:B1"], heights:ntH}};
+
+  const yy=months[0].y===months[N-1].y;
+  const tag = N===1 ? months[0].short.replace("'","")+(yy?months[0].y:"")
+            : yy ? MON3[+months[0].key.slice(5)-1]+"-"+MON3[+months[N-1].key.slice(5)-1]+months[0].y
+                 : MON3[+months[0].key.slice(5)-1]+months[0].y+"-"+MON3[+months[N-1].key.slice(5)-1]+months[N-1].y;
+  return {
+    file:"Prostarm_Food_Expense_Analysis_"+tag+".xlsx",
+    lines:lines.length, food:totFood, months:N, noLines:noLines,
+    sheets:[
+      {name:"Food Overview", rows:ov, widths:ovW, opt:{freeze:"B8", merges:ovMerge, heights:ovH}},
+      bandSheet("Zone Band Summary","Zone",Z,zOrder,"zone"),
+      bandSheet("Branch Band Summary","Branch",B,bOrder,"branch"),
+      zoneSheet, branchSheet, engSheet, linesSheet, notesSheet
+    ]
+  };
+}
+async function exportFoodReport(){
+  const f=$("foodFrom").value, t=$("foodTo").value;
+  if(!f||!t){ alert("Choose the claim dates the food report should cover."); return; }
+  if(f>t){ alert("The From date is after the To date."); return; }
+  if(foodMonths(f,t).length>24){ alert("Choose at most 24 months for one report."); return; }
+  const btn=$("xlFood"); if(btn) btn.disabled=true;
+  try{
+    try{ await loadAll(20000); }catch(e){ /* use the copy already on screen */ }
+    const rep=buildFoodReport(f,t);
+    xlsxDownload(rep.file, rep.sheets);
+    toast("Food expense analysis downloaded — "+rep.months+" month"+(rep.months===1?"":"s")+", "+
+      rep.lines+" food line"+(rep.lines===1?"":"s")+", "+money(Math.round(rep.food))+"."+
+      (rep.noLines?" "+rep.noLines+" claim(s) had no line detail and are not counted.":""), true);
+  }catch(e){ alert("Could not build the food report: "+e.message); }
+  finally{ if(btn) btn.disabled=false; }
 }
 
 /* ---- how each journey mode is counted on the summary ---- */
@@ -5393,6 +6007,14 @@ async function refreshInner(){
   const check=sort(all.filter(r=>r.status===ST.SUB&&r.rmCode===ME));
   const appr=sort(all.filter(r=>r.status===ST.REC &&
     (cleanCode(r.rgCode)===cleanCode(ME) || (!r.rgCode && isHO(ME)))));
+  if(isHO(ME)&&$("hMonth")){
+    const el=$("hMonth"), keep=el.value;
+    const ms=[...new Set(all.map(r=>(dkey(r.claimDate||r.perFrom)||"").slice(0,7)).filter(Boolean))].sort().reverse();
+    if(keep&&ms.indexOf(keep)<0) ms.unshift(keep);
+    const html='<option value="">All months</option>'+ms.map(m=>'<option value="'+m+'">'+MON3[+m.slice(5,7)-1]+"'"+m.slice(2,4)+'</option>').join("");
+    if(el.dataset.sig!==ms.join()){ el.innerHTML=html; el.dataset.sig=ms.join(); }
+    el.value=keep;
+  }
   const hoAll=isHO(ME)?sort(hoFilter(all)):[];
 
   $("cMine").textContent=mine.length; $("cCheck").textContent=check.length;
