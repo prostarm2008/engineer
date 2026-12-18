@@ -360,7 +360,6 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
   border:1px solid #a8ddc4;border-radius:6px;padding:9px 12px;margin-bottom:10px;font-weight:700;color:#0a6b42}
 .bulk.on{display:flex}
 .bulk .sp{margin-left:auto;display:flex;gap:6px}
-.gbx{width:15px;height:15px;accent-color:var(--green);margin:0 2px 0 0;cursor:pointer;flex:none}
 .itab{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:11px;background:#fff}
 .itab th{background:#e7f1f7;color:var(--navy);font-size:9px;text-transform:uppercase;letter-spacing:.4px;
   padding:5px 6px;text-align:left;border:1px solid var(--line)}
@@ -789,14 +788,6 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
           </div>
           <div id="payRows" style="margin-top:10px"></div>
         </div>
-        <div class="bulk" id="hoBulkbar">
-          <span><b id="hoBulkCount">0</b> of <b id="hoBulkAll">0</b> claim(s) awaiting HO approval selected · <b id="hoBulkVal">₹0</b></span>
-          <div class="sp">
-            <button type="button" class="btn" onclick="selectAll(true,'ho')">Select all</button>
-            <button type="button" class="btn" onclick="selectAll(false,'ho')">Clear</button>
-            <button type="button" class="btn btn-go" onclick="bulkApprove('ho')">Approve selected for payment</button>
-          </div>
-        </div>
         <div id="hoList"></div>
       </div></div>
   </div>
@@ -846,12 +837,9 @@ async function postJSON(url, body, timeoutMs = 60000) {
   catch (e) { throw new Error("Server response was not valid JSON — " + text.slice(0, 300)); }
 }
 
-/* A Power Automate HTTP flow can take up to 120 s before it gives up, so the two big reads
-   (employee master and claim list) wait that long; every other call keeps the 60 s limit. */
-const SLOW_MS = 120000;
-async function api(action, data, timeoutMs) {
+async function api(action, data) {
   if (!API_URL || /PASTE_/.test(API_URL)) throw new Error("The flow URL is not set. Edit app-config.js.");
-  const res = await postJSON(API_URL, Object.assign({ action: action }, data || {}), timeoutMs || 60000);
+  const res = await postJSON(API_URL, Object.assign({ action: action }, data || {}));
   if (res && res.ok === false) throw new Error(res.error || "The server rejected the request.");
   return res && res.data !== undefined ? res.data : res;
 }
@@ -885,7 +873,7 @@ function packClaim(r) {
   return out;
 }
 
-const fetchClaimsFromCloud = empCode => api("list", { empCode: empCode, role: myRole() }, SLOW_MS);
+const fetchClaimsFromCloud = empCode => api("list", { empCode: empCode, role: myRole() });
 const fetchClaimFromCloud  = id => api("get", { claimId: id, empCode: ME });
 const saveClaimToCloud     = claim => api("save", { claim: packClaim(claim) });   /* add and update are one call */
 const deleteClaimFromCloud = id => api("delete", { claimId: id, empCode: ME });
@@ -1103,63 +1091,6 @@ async function ecSessionGet(key) {
     req.onerror = () => reject(req.error);
   });
 }
-async function ecSessionSet(key, value) {
-  const db = await ecIdbOpen();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(EC_STORE_SESSION, "readwrite");
-    tx.objectStore(EC_STORE_SESSION).put(value, key);
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-/* ---------- Employee master: cached so a slow server does not block sign-in ----------
-   The last master received is kept in this browser (codes, names, branches, designations,
-   managers; no passwords). With a cached copy that includes the signed-in user, the app
-   opens at once from it and fetches a fresh copy in the background; if the fresh copy
-   differs, a note asks for a reload so the latest approval routes are used. Without a
-   usable cache the page waits for the server, retrying once. */
-const MASTER_KEY = "empMaster";
-const rowCode = row => {
-  const k = Object.keys(row || {}).find(x => /^(empcode|title)$/i.test(x));
-  return k ? String(row[k]).trim().toUpperCase() : "";
-};
-function loadingNote(html){ const el=document.getElementById("loading"); if(el) el.innerHTML=html; }
-async function fetchMaster(code){
-  const raw = await api("bootstrap", { empCode: code }, SLOW_MS);   /* TE_Users list, no passwords */
-  const rows = raw && raw.value ? raw.value : raw;
-  if (!Array.isArray(rows) || !rows.length) throw new Error("Empty config data from server.");
-  try { await ecSessionSet(MASTER_KEY, { at: Date.now(), rows: rows }); } catch(e) {}
-  return rows;
-}
-async function loadMaster(code){
-  let cached = null;
-  try { cached = await ecSessionGet(MASTER_KEY); } catch(e) {}
-  if (cached && Array.isArray(cached.rows) && cached.rows.some(r => rowCode(r) === code)) {
-    const sig = JSON.stringify(cached.rows);
-    fetchMaster(code).then(rows => {
-      if (JSON.stringify(rows) !== sig) {
-        const el = document.getElementById("toast");
-        if (el) { el.className = "msg ok on"; el.innerHTML = "The employee master has changed since this page opened. "+
-          '<a href="#" onclick="location.reload();return false">Reload the page</a> to use the latest approval routes.'; }
-      }
-    }).catch(e => console.warn("Background refresh of the employee master failed:", e.message));
-    return cached.rows;
-  }
-  const t0 = Date.now();
-  const tick = setInterval(() => {
-    const s = Math.round((Date.now() - t0) / 1000);
-    if (s >= 8) loadingNote("Loading employee data… the server is slow to answer (" + s + "s). Please wait.");
-  }, 1000);
-  try {
-    try { return await fetchMaster(code); }
-    catch (e1) {
-      console.warn("Employee master, first try failed:", e1.message);
-      return await fetchMaster(code);                 /* one automatic retry */
-    }
-  } finally { clearInterval(tick); }
-}
-
 async function ecSessionRemove(key) {
   const db = await ecIdbOpen();
   return new Promise((resolve, reject) => {
@@ -2862,8 +2793,7 @@ function actionBar(r,sc){
       ((!r.rgCode&&isHO(ME))?"Approve for payment":"Approve and send to HO Admin")+'</button>'+
     '<button type="button" class="btn btn-no" onclick="doReject(\''+sc+'\',\''+r.id+'\')">Reject</button></div>';
   if(canHoApprove) return '<div class="act">'+
-    '<div class="f"><label>Approved amount (₹)'+(stageAmt(r.recommended)&&stageAmt(r.recommended)<Number(r.claimed)?' <span class="auto">as recommended</span>':'')+
-      '</label><input type="number" min="0" id="am-'+k+'" value="'+hoBulkAmt(r)+'"></div>'+
+    '<div class="f"><label>Approved amount (₹)</label><input type="number" min="0" id="am-'+k+'" value="'+r.claimed+'"></div>'+
     '<div class="f"><label>Your remark</label><input id="rm-'+k+'" placeholder="Optional"></div>'+
     '<button type="button" class="btn btn-go" onclick="doHoApprove(\''+sc+'\',\''+r.id+'\')">Approve for payment</button>'+
     '<span style="font-size:10.5px;color:var(--muted);font-weight:700">This claimant has no manager stage, so HO Admin sanctions the amount.</span></div>';
@@ -3104,7 +3034,7 @@ async function dropDraft(id){
 /* Two queues now carry tick boxes, so every count is scoped to its own list.
    Counting across both would let a manager approve claims from the other tab. */
 function boxes(sc){
-  const el = sc==="apr" ? $("approveList") : sc==="ho" ? $("hoList") : $("checkList");
+  const el = sc==="apr" ? $("approveList") : $("checkList");
   return el ? [].slice.call(el.querySelectorAll(".bx")) : [];
 }
 function countSel(){
@@ -3113,26 +3043,6 @@ function countSel(){
     if($(cnt)) $(cnt).textContent=n;
     if($(bar)) $(bar).classList.toggle("on",all.length>0);
   });
-  /* HO Admin: only claims "Submitted for HO Admin Approval" carry a box */
-  const ho=boxes("ho"), hoOn=ho.filter(b=>b.checked);
-  if($("hoBulkbar")){
-    $("hoBulkbar").classList.toggle("on",ho.length>0);
-    $("hoBulkCount").textContent=hoOn.length; $("hoBulkAll").textContent=ho.length;
-    $("hoBulkVal").textContent=money(hoOn.reduce((s,b)=>{ const r=(MEM||[]).find(x=>x.id===b.value);
-      return s+(r?hoBulkAmt(r):0); },0));
-  }
-  /* a branch or engineer box is ticked when every claim under it is, part-ticked when some are */
-  document.querySelectorAll("#hoList .gbx").forEach(g=>{
-    const k=[].slice.call(($(g.dataset.grp)||document).querySelectorAll(".bx")), n=k.filter(b=>b.checked).length;
-    g.checked=k.length>0&&n===k.length; g.indeterminate=n>0&&n<k.length;
-  });
-}
-/* the amount HO Admin approves: what the reporting manager recommended, else the claimed amount */
-function hoBulkAmt(r){ return stageAmt(r.recommended)||Number(r.claimed)||0; }
-function hoGroupSel(g){
-  const box=$(g.dataset.grp); if(!box) return;
-  box.querySelectorAll(".bx").forEach(b=>b.checked=g.checked);
-  countSel();
 }
 function selectAll(on,sc){
   if(sc) boxes(sc).forEach(b=>b.checked=on);
@@ -3141,40 +3051,32 @@ function selectAll(on,sc){
 }
 /* Approves every ticked claim at the amount the reporting manager recommended.
    Anything that has moved on since the list was drawn is skipped and reported. */
-async function bulkApprove(sc){
-  sc=sc||"apr"; const asHo=sc==="ho";
-  const ids=boxes(sc).filter(b=>b.checked).map(b=>b.value);
+async function bulkApprove(){
+  const ids=boxes("apr").filter(b=>b.checked).map(b=>b.value);
   if(!ids.length){ alert("Tick at least one claim."); return; }
   const picked=ids.map(id=>MEM.find(x=>x.id===id)).filter(Boolean);
   const total=picked.reduce((s,r)=>s+(stageAmt(r.recommended)||Number(r.claimed)||0),0);
-  if(!confirm(asHo
-      ? "Approve "+ids.length+" claim(s) for payment, "+money(total)+" in total?\n\n"+
-        "Each claim is approved at the amount its reporting manager recommended, or at the claimed amount where "+
-        "no manager reviewed it. The claims move to Ready to pay. Open a claim and approve it on its own instead "+
-        "if any needs a different amount."
-      : "Approve "+ids.length+" claim(s) at the recommended amount, "+money(total)+" in total?\n\n"+
-        "Each claim goes forward for payment. Approve one at a time instead if any needs a line checked."))
+  if(!confirm("Approve "+ids.length+" claim(s) at the recommended amount, "+money(total)+" in total?\n\n"+
+              "Each claim goes forward for payment. Approve one at a time instead if any needs a line checked."))
     return;
   let done=0; const skipped=[];
   for(const id of ids){
     try{
       const r=await loadOne(id);
-      const mine = asHo ? (r && r.status===ST.HOA && isHO(ME)) :
-                   ((r.status===ST.REC && cleanCode(r.rgCode)===cleanCode(ME)) ||
-                    (r.status===ST.HOA && isHO(ME)));
+      const mine = (r.status===ST.REC && cleanCode(r.rgCode)===cleanCode(ME)) ||
+                   (r.status===ST.HOA && isHO(ME));
       if(!r || !mine){ skipped.push(r&&r.no||id); continue; }
       const amt = stageAmt(r.recommended) || Number(r.claimed) || 0;
       if(!(amt>0)){ skipped.push(r.no||id); continue; }
       r.approved=amt; r.payable=amt; r.status=ST.APP;
       r.trail.push({code:ME,act:"Approved",
-        remark:(asHo?"Approved in bulk by HO Admin at "+(stageAmt(r.recommended)?"the recommended amount ":"the claimed amount "):
-                     "Approved in bulk at the recommended amount ")+money(amt),
+        remark:"Approved in bulk at the recommended amount "+money(amt),
         ts:new Date().toISOString(),amt:amt});
       await syncToCloud(r); done++;
     }catch(e){ skipped.push(id); }
   }
   toast(done+" claim(s) approved"+(skipped.length?". These were skipped because they had already moved on: "+skipped.join(", "):"."), !skipped.length);
-  selectAll(false,sc);
+  selectAll(false,"apr");
   await refresh();
 }
 async function bulkRecommend(){
@@ -6126,14 +6028,8 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
       (HO_GROUPED?'<button type="button" class="btn" onclick="hoExpandAll(true)">Expand all</button>'+
                   '<button type="button" class="btn" onclick="hoExpandAll(false)">Collapse all</button>':"")+
     '</div></div>';
-  /* ticks survive a redraw (a refresh, a filter change) for claims still on the list */
-  const kept=new Set(boxes("ho").filter(b=>b.checked).map(b=>b.value));
-  const pick=r=>r.status===ST.HOA&&isHO(ME);
-  const done=()=>{ boxes("ho").forEach(b=>{ if(kept.has(b.value)) b.checked=true; }); };
   if(!rows.length){ el.innerHTML=bar+'<div class="empty"><b>'+emptyTitle+'</b>'+emptyLine+'</div>'; return; }
-  if(!HO_GROUPED){ el.innerHTML=bar+rows.map(r=>card(r,pick(r),"ho")).join(""); done(); return; }
-  const gbx=(a,id)=>a.some(pick)?'<input type="checkbox" class="gbx" data-grp="'+id+'" title="Select every claim awaiting HO approval here" '+
-    'onclick="event.stopPropagation()" onchange="hoGroupSel(this)">':"";
+  if(!HO_GROUPED){ el.innerHTML=bar+rows.map(r=>card(r,false,"ho")).join(""); return; }
 
   /* a short list opens on sight; a long one starts folded so it can be scanned */
   const openDefault = rows.length<=15;
@@ -6154,7 +6050,7 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
   }).forEach(b=>{
     const engs=B[b], all=Object.values(engs).flat(), bid="hob-"+cssSafe(b), bo=isOpen(bid);
     h+='<div class="hbar hbar-br" onclick="hoToggle(\''+bid+'\',this)">'+
-        '<span class="tog">'+(bo?"\u2212":"+")+'</span>'+gbx(all,bid)+
+        '<span class="tog">'+(bo?"\u2212":"+")+'</span>'+
         '<div><div class="hTtl">'+esc(b.replace(/^[A-Z]{2}_/,""))+pill(act(all))+'</div>'+
           '<div class="hSub">'+esc(b)+' · '+Object.keys(engs).length+' engineer(s) · '+all.length+' claim(s)</div></div>'+
         '<div class="hAmt">'+money(sumV(all))+'</div></div>'+
@@ -6162,16 +6058,16 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
     Object.keys(engs).sort((x,y)=>sumV(engs[y])-sumV(engs[x])||x.localeCompare(y)).forEach(e=>{
       const list_=engs[e], p=e.split("\u0001"), eid="hoe-"+cssSafe(b+"-"+p[1]), eo=isOpen(eid);
       h+='<div class="hbar hbar-emp" onclick="hoToggle(\''+eid+'\',this)">'+
-          '<span class="tog">'+(eo?"\u2212":"+")+'</span>'+gbx(list_,eid)+
+          '<span class="tog">'+(eo?"\u2212":"+")+'</span>'+
           '<div><div class="hTtl">'+esc(p[0])+pill(act(list_))+'</div>'+
             '<div class="hSub">'+esc(p[1])+' · '+list_.length+' claim(s)</div></div>'+
           '<div class="hAmt">'+money(sumV(list_))+'</div></div>'+
         '<div class="hbody" id="'+eid+'" style="display:'+(eo?"":"none")+'">'+
-          list_.map(r=>card(r,pick(r),"ho")).join("")+'</div>';
+          list_.map(r=>card(r,false,"ho")).join("")+'</div>';
     });
     h+='</div>';
   });
-  el.innerHTML=bar+h; done();
+  el.innerHTML=bar+h;
 }
 function list(el,rows,emptyTitle,emptyLine,pick,sc){
   $(el).innerHTML=rows.length?rows.map(r=>card(r,pick,sc)).join("")
@@ -6279,7 +6175,8 @@ async function initializeApp() {
   const code = String(SESSION_USER.username).trim().toUpperCase();
 
   try {
-    const excelData = await loadMaster(code);
+    const rawResponse = await api("bootstrap", { empCode: code });   /* TE_Users list, no passwords */
+    const excelData = rawResponse.value ? rawResponse.value : rawResponse;
 
     if (!Array.isArray(excelData) || !excelData.length) {
       throw new Error("Empty config data from server.");
@@ -6460,11 +6357,7 @@ async function initializeApp() {
 
   } catch(err) {
     console.error("Failed to fetch config", err);
-    document.getElementById("loading").innerHTML = '<div style="padding:20px;text-align:center;color:#c0392b">Error loading employee data: ' + esc(err.message) +
-      '<div style="margin-top:8px;color:var(--muted);font-weight:600;font-size:13px">The server did not answer after two tries. This is usually the Power Automate flow running slowly.</div>' +
-      '<div style="margin-top:14px;display:flex;gap:8px;justify-content:center">' +
-        '<button type="button" class="btn btn-main" onclick="location.reload()">Try again</button>' +
-        '<button type="button" class="btn" onclick="location.href=\'index.html\'">Back to sign in</button></div></div>';
+    document.getElementById("loading").innerHTML = '<div style="padding:20px;text-align:center;color:#c0392b">Error loading employee data: ' + err.message + '</div>';
     return;
   }
 
