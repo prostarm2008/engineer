@@ -297,7 +297,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
 .anXbtn{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);color:#fff;
   border-radius:4px;font:inherit;font-size:10px;font-weight:700;padding:2px 8px;margin-left:6px;cursor:pointer}
 .anXbtn:hover{background:rgba(255,255,255,.32)}
-/* Branch and engineer lists run long and wide. Each scrolls inside its own box with the
+/* Branch and employee lists run long and wide. Each scrolls inside its own box with the
    heading row frozen at the top, the name column frozen at the left and the Total row
    frozen at the foot, so a figure is never read without knowing whose it is. */
 .mgScroll{max-height:62vh;overflow:auto;padding:0!important;border-top:1px solid var(--line)}
@@ -435,10 +435,10 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
       <div class="stack">
 
         <div class="card">
-          <h3>A · Engineer Details<em id="claimNoTop">—</em></h3>
+          <h3>A · Employee Details<em id="claimNoTop">—</em></h3>
           <div class="body">
             <div class="frow">
-              <div class="f"><label>Engineer <span class="auto">auto</span></label><input id="fEmp" readonly></div>
+              <div class="f"><label>Employee <span class="auto">auto</span></label><input id="fEmp" readonly></div>
               <div class="f"><label>Employee ID <span class="auto">auto</span></label><input id="fCode" readonly></div>
               <div class="f"><label>Designation <span class="auto">auto</span></label><input id="fDesig" readonly></div>
               <div class="f"><label>Branch <span class="auto">auto</span></label><input id="fBranch" readonly></div>
@@ -565,7 +565,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
 
 
   <div class="view" id="v-analysis">
-    <div class="card"><h3>Expense Analysis<em id="anScopeNote">All branches, all engineers</em></h3>
+    <div class="card"><h3>Expense Analysis<em id="anScopeNote">All branches, all employees</em></h3>
       <div class="body">
         <div class="filters">
           <div class="f"><label>From date</label><input type="date" id="anFrom"></div>
@@ -687,7 +687,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
   <!-- BULK UPLOAD -->
   <div class="view" id="v-bulk">
     <div class="card">
-      <h3>Bulk Engineer Claim Upload<em>Excel in, claims out, routed to the Regional Manager</em></h3>
+      <h3>Bulk Employee Claim Upload<em>Excel in, claims out, routed to the Regional Manager</em></h3>
       <div class="body">
         <div class="msg" id="bToast"></div>
         <div class="cond">Fill the <b>Bulk_Engineer_Claim_Upload_Template.xlsx</b> and drop it below. Every rule in the
@@ -738,8 +738,8 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
           <div class="f"><label>Claim Status</label><select id="hStatus"></select></div>
           <div class="f"><label>Payment Status</label><select id="hPay"></select></div>
           <div class="f"><label>Claim Month</label><select id="hMonth" translate="no" class="notranslate"><option value="">All months</option></select></div>
-          <div class="f"><label>Approved From</label><input type="date" id="hFrom"></div>
-          <div class="f"><label>Approved To</label><input type="date" id="hTo"></div>
+          <div class="f"><label>Journey Date From</label><input type="date" id="hFrom"></div>
+          <div class="f"><label>Journey Date To</label><input type="date" id="hTo"></div>
           <div class="f wide" style="justify-content:flex-end">
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="btn btn-go" id="xlPay">Download Payment File</button>
@@ -752,7 +752,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
         </div>
         <div class="foodBar">
           <div class="foodTtl"><b>Food Expense Analysis</b>
-            <span>Month by month, each food line banded by the engineer's KM that day. Uses the Employee, Zone, Branch, Reporting Manager, Claim Status and Payment Status filters above.</span></div>
+            <span>Month by month, each food line banded by the employee's KM that day. Uses the Employee, Zone, Branch, Reporting Manager, Claim Status and Payment Status filters above.</span></div>
           <div class="f"><label>Claim date from</label><input type="date" id="foodFrom"></div>
           <div class="f"><label>Claim date to</label><input type="date" id="foodTo"></div>
           <button type="button" class="btn btn-go" id="xlFood">Download Food Expense Analysis</button>
@@ -898,7 +898,7 @@ function myRole(){
   if(isHO(ME)) return "HO Admin";
   if(isRegional(ME)) return "Regional Manager";
   if(isReporting(ME)) return "Reporting Manager";
-  return "Engineer";
+  return "Engineer";   /* sent to the flow as-is: the flow may branch on this exact word */
 }
 
 /* ================= HELPERS ================= */
@@ -948,16 +948,16 @@ const HEADS = {
 };
 /* Two different ideas were sharing one test, which is how Own Vehicle kilometres ended
    up inside the bike band. They are now separate:
-     SLAB_MODES      — the value is worked out from KM, so the engineer types no amount
+     SLAB_MODES      — the value is worked out from KM, so the employee types no amount
                        and attaches no bill
      the bike band   — counts Bike kilometres only. Own Vehicle, Bus, Train and the rest
-                       never move an engineer across the 200 KM line. */
+                       never move an employee across the 200 KM line. */
 const SLAB_MODES=["Bike","Own Vehicle"];
 const isSlabMode=m=>SLAB_MODES.indexOf(m)>-1;
 const BIKE_SLAB = {limit:200, low:4, high:3};
 const OWN_VEHICLE_RATE = 8;        /* flat, per KM, with no band */
 const isBandMode=m=>m==="Bike";
-/* The rate for one line, given that engineer's Bike kilometres for the day. */
+/* The rate for one line, given that employee's Bike kilometres for the day. */
 function rateForMode(mode,bikeDayKm){
   if(mode==="Own Vehicle") return OWN_VEHICLE_RATE;
   if(mode==="Bike") return bikeDayKm>BIKE_SLAB.limit ? BIKE_SLAB.high : BIKE_SLAB.low;
@@ -998,7 +998,7 @@ function purposeCategory(text){
 }
 
 /* ---- canonical values -------------------------------------------------------
-   Everything the engineer picks from a list is stored in English. If a browser
+   Everything the employee picks from a list is stored in English. If a browser
    translation ever slips a translated label through, this pulls it back to the
    English member of the list rather than letting a new category appear in the
    analysis. An unrecognised value is kept as typed, not silently discarded. */
@@ -1415,12 +1415,12 @@ function trRoleOf(r,t){
 }
 const TR_ACT={"Rejected":["Rejected","var(--red)"],"Checked and recommended":["Recommended","#2f72b8"],
               "Approved":["Approved","#0a8a53"],"Payment on hold":["Payment put on hold","#b06a00"]};
-/* Remarks are shown only where they explain a loss to the engineer: a claim rejected, or
+/* Remarks are shown only where they explain a loss to the employee: a claim rejected, or
    an amount cut. Each action is checked against what was claimed in that round (the
    amount on the latest submission before it), so a cut made before a resubmission is
    still recognised as a cut. Approvals at the full amount and payment holds are left out;
-   so is the engineer's reply unless it answers a rejection. */
-function trManagerNotes(r,withEngineer){
+   so is the employee's reply unless it answers a rejection. */
+function trManagerNotes(r,withEmployee){
   const trail=Array.isArray(r.trail)?r.trail:[];
   const rejectedEver=trail.some(t=>t.act==="Rejected");
   let base=Number(r.claimed)||0;
@@ -1429,8 +1429,8 @@ function trManagerNotes(r,withEngineer){
     const who=(EMP[t.code]&&EMP[t.code].n)||t.code||"";
     if(/^(Submitted|Resubmitted)/.test(t.act||"")){
       if(hasAmt(t.amt)) base=Number(t.amt);
-      if(withEngineer&&rejectedEver&&/^Resubmitted/.test(t.act))
-        out.push({who:who,role:"Engineer",act:"Resubmitted",col:"#6f52c4",ts:t.ts,amt:t.amt,text:trHumanRemark(t)});
+      if(withEmployee&&rejectedEver&&/^Resubmitted/.test(t.act))
+        out.push({who:who,role:"Employee",act:"Resubmitted",col:"#6f52c4",ts:t.ts,amt:t.amt,text:trHumanRemark(t)});
       return;
     }
     if(!TR_ACT[t.act]) return;
@@ -1445,7 +1445,7 @@ function trManagerNotes(r,withEngineer){
 const hasAmt=v=>v!==null&&v!==undefined&&v!==""&&isFinite(Number(v));
 /* All decisions on a line, newest first: the Regional Manager's and the Reporting Manager's
    for this round (a Regional Manager's verdict no longer hides the Reporting Manager's
-   remark), then any from earlier rounds before the engineer resubmitted. */
+   remark), then any from earlier rounds before the employee resubmitted. */
 function lineDecAll(it){
   const was=Number(it.amt)||0, out=[];
   [["rg","Regional Manager"],["rm","Reporting Manager"]].forEach(([k,stage])=>{
@@ -1547,7 +1547,7 @@ function trClaimLines(r){
   return trNotesPanel(r)+
     '<table class="itab" style="margin:0"><tr><th>#</th><th>Ticket / Case No</th><th>UID</th>'+
     '<th>Customer / Segment</th><th>Purpose</th><th>Type</th><th>Mode</th><th>From &rarr; To</th>'+
-    '<th class="n">KM</th><th class="n">Rate</th>'+(withDesc?'<th>Engineer\'s note</th>':'')+
+    '<th class="n">KM</th><th class="n">Rate</th>'+(withDesc?'<th>Employee\'s note</th>':'')+
     '<th class="n">Amount</th><th>Approver decision · line remarks</th><th>Bills</th></tr>'+
     items.map((x,i)=>trLineRow(x,r.id,i,withDesc)).join("")+
     '<tr><td colspan="'+(withDesc?11:10)+'" style="text-align:right;font-weight:800">Total claimed</td>'+
@@ -1603,7 +1603,7 @@ function claimStage(r){
   if(r.status===ST.HOA)    return {t:"Pending with HO Admin · approval",c:"var(--blue)"};
   if(r.status===ST.REC)    return {t:"Pending with "+(r.rgCode?nm(r.rgCode):"HO Admin"),c:"var(--violet)"};
   if(r.status===ST.SUB)    return {t:"Pending with "+(r.rmCode?nm(r.rmCode):"Reporting Manager"),c:"var(--violet)"};
-  if(isRejected(r.status)) return {t:"Rejected · with the engineer",c:"var(--red)"};
+  if(isRejected(r.status)) return {t:"Rejected · with the employee",c:"var(--red)"};
   if(r.status===ST.DRAFT)  return {t:"Draft",c:"var(--muted)"};
   return {t:r.status||"—",c:"var(--muted)"};
 }
@@ -1629,7 +1629,7 @@ function trStagePills(st){
     '<span class="trPill" style="border-color:'+c+';color:'+c+'"><b>'+st[k]+'</b> '+esc(k)+'</span>').join("");
 }
 /* Find a claim by voucher or claim number anywhere in this person's team — direct or
-   indirect, any date — then open its branch, its engineer and the claim itself, and
+   indirect, any date — then open its branch, its employee and the claim itself, and
    bring it into view. The filters are widened only as far as needed to show it. */
 function trFindMatches(q){
   q=String(q||"").trim().toUpperCase().replace(/\s+/g,"");
@@ -1938,9 +1938,9 @@ function enterApp(c){
 }
 
 /* A claim number used to end in a random four-digit number. With a hundred or more
-   claims a month in a branch, two engineers drawing the same number is close to certain,
-   and it happened: one voucher number on two engineers' claims, so a UTR could be posted
-   against the wrong person. The rule that already exists — one claim per engineer per
+   claims a month in a branch, two employees drawing the same number is close to certain,
+   and it happened: one voucher number on two employees' claims, so a UTR could be posted
+   against the wrong person. The rule that already exists — one claim per employee per
    date — gives a key that is unique by construction, so the number is now built from it:
        TC/{branch}/{yymm of the claim date}/{employee code}-{day}
    e.g. TC/PN/2611/PM1392-25. It cannot collide, and it tells you whose claim it is and
@@ -2030,7 +2030,7 @@ function route(){
     : stages(ME)===1 ? "1 approval → payment" : "Straight to HO Admin";
   
   const bh=BRANCH_HEAD[e.b];
-  const lvlName = (e.g==="Reporting Manager" && !isReporting(ME)) ? "Engineer" : e.g;
+  const lvlName = (e.g==="Reporting Manager" && !isReporting(ME)) ? "Employee" : e.g;
   let why='Your level is <b>'+esc(lvlName)+'</b>. '+esc(LEVEL_ROUTE[e.g]||"")+'. ';
   
   if(hasRmStage) why+='Your claim reaches <b>'+esc(nm(e.rm))+'</b> first, and only he can send it back to you for correction. '+
@@ -2145,7 +2145,7 @@ function refNote(it,rk){
   }
   return '<div class="refnote">'+base+'</div>';
 }
-/* While an engineer revises a rejected claim, each line carries the approver's
+/* While an employee revises a rejected claim, each line carries the approver's
    verdict so they can see exactly what to change and enter a revised amount. */
 function approverNote(it){
   const d=lineDec(it);
@@ -2164,7 +2164,7 @@ function approverNote(it){
 }
 /* Marks a control so Chrome, Edge and Google Translate leave its text alone. The rest of
    the page may still be translated; these are the values that get stored, so they stay
-   English whatever language the engineer is reading in. */
+   English whatever language the employee is reading in. */
 const NOTR=' translate="no" class="notranslate"';
 function fld(l,inner,span){ return '<div class="f'+(span===2?" wide":"")+'"><label>'+l+'</label>'+inner+'</div>'; }
 let RQ=null;
@@ -2473,7 +2473,7 @@ async function onSubmitClaim(){
       delete it.rmDec; delete it.rmAmt; delete it.rmRem;
       delete it.rgDec; delete it.rgAmt; delete it.rgRem;
     });
-    r.trail.push({code:ME,act:"Resubmitted by engineer",
+    r.trail.push({code:ME,act:"Resubmitted by employee",
       remark:(REVISION_REMARK||"Claim revised after rejection")+" — revision "+r.rev+
              ", "+r.items.length+" line(s), revised total "+money(r.claimed)+
              (changed.length?" ("+changed.join("; ")+")":" (no line amount changed)"),
@@ -2485,7 +2485,7 @@ async function onSubmitClaim(){
   if(prev&&prev.status!==ST.DRAFT){
     const r=collect(prev.status);
     r.submittedAt=prev.submittedAt;
-    r.trail.push({code:ME,act:"Edited by engineer",
+    r.trail.push({code:ME,act:"Edited by employee",
       remark:"Claim revised before manager action — now "+r.items.length+" line(s)",
       ts:new Date().toISOString(),amt:r.claimed});
     const staysWith = r.status === ST.SUB ? nm(r.rmCode) : (r.status === ST.REC ? nm(r.rgCode) : "HO Admin");
@@ -2535,7 +2535,7 @@ function clearForm(){
   clearItems(); stampHeader(); addItem(); checkDateClash();
 }
 
-/* Opens the rejected claim for correction. The engineer's reply is carried into
+/* Opens the rejected claim for correction. The employee's reply is carried into
    the trail when they resubmit, so the approver can see what changed and why. */
 function startResubmit(sc,id){
   const el=$("rr-"+sc+"-"+id);
@@ -2585,7 +2585,7 @@ async function doResubmit(sc,id){
   r.rejectedBy=null; r.rejectedStage=null;
   r.recommended=null; r.approved=null; r.payable=null;
   r.submittedAt=new Date().toISOString();
-  r.trail.push({code:ME,act:"Resubmitted by engineer",
+  r.trail.push({code:ME,act:"Resubmitted by employee",
     remark:reply+" — revision "+r.rev+", "+r.items.length+" line(s), revised total "+money(r.claimed)+
            (changed.length?" ("+changed.join("; ")+")":" (no amount changed)"),
     ts:r.submittedAt,amt:r.claimed});
@@ -2782,10 +2782,10 @@ function itemTable(r,acting,k){
     '<div class="refnote">Ref KM is the indicative road distance between the two pincodes (straight line &times; '+ROAD_FACTOR+
     '). It is a cross-check for approvers, not a routed distance, and it does not change the claimed amount.'+
     (rev?' <b>Enter the revised figure against each line, right here.</b> Bike lines take revised KM and the slab recalculates the amount; every other line takes the revised amount. Tick <b>Drop line</b> to withdraw a line completely.':'')+
-    (dec?' <b>Decide each line on its own.</b> Reduce a line to pass it at a lower value, or reject it to send the claim back to the engineer to revise that line. Any rejected line returns the whole claim; the total below adds up only the accepted lines.':'')+'</div>';
+    (dec?' <b>Decide each line on its own.</b> Reduce a line to pass it at a lower value, or reject it to send the claim back to the employee to revise that line. Any rejected line returns the whole claim; the total below adds up only the accepted lines.':'')+'</div>';
 }
 
-/* Live revised total while the engineer edits the rejected claim in place.
+/* Live revised total while the employee edits the rejected claim in place.
    Bike lines are priced from KM by the day slab, so their amount is derived, not typed. */
 function revisionFigures(k,r){
   const lines=[]; let slabKm=0;
@@ -2794,7 +2794,7 @@ function revisionFigures(k,r){
     const dropped=drop?drop.checked:false;
     const raw=inp?Number(inp.value):(Number(it.amt)||0);
     const slab=it.cat==="Travel"&&isSlabMode(it.mode);
-    /* only Bike kilometres build the band, even while the engineer is retyping them */
+    /* only Bike kilometres build the band, even while the employee is retyping them */
     if(!dropped&&it.cat==="Travel"&&isBandMode(it.mode)) slabKm+=(isNaN(raw)?0:raw);
     lines.push({i:i,dropped:dropped,raw:isNaN(raw)?0:raw,slab:slab,mode:it.mode});
   });
@@ -2855,7 +2855,7 @@ function trailHtml(r){
   return h;
 }
 
-/* Distance travelled per day, so an approver sees the engineer's whole day at a glance. */
+/* Distance travelled per day, so an approver sees the employee's whole day at a glance. */
 function kmSummary(r){
   const byDay={};
   (r.items||[]).forEach(it=>{ if(it.cat==="Travel"&&Number(it.km)>0) byDay[it.date]=(byDay[it.date]||0)+Number(it.km); });
@@ -2865,7 +2865,7 @@ function kmSummary(r){
   return tot+" KM ("+days.map(d=>dd(d)+": "+byDay[d]+" KM").join(", ")+")";
 }
 function detailHtml(r,sc){
-  const rows=[["Claim No",r.no],["Voucher No",r.voucher],["Engineer",r.name+" ("+r.by+")"],["Designation",r.desig],
+  const rows=[["Claim No",r.no],["Voucher No",r.voucher],["Employee",r.name+" ("+r.by+")"],["Designation",r.desig],
    ["Branch",r.branch],["Zone",r.zone],["Mobile",r.mobile],["Claim date",dd(r.claimDate||r.perFrom)],
    ["Segments on this claim",r.segment||"—"],["Customers on this claim",r.custName||"—"],["Tickets on this claim",r.ticket||"—"],["UIDs on this claim",r.uid||"—"],
    ["Approval level",r.level||"—"],
@@ -2990,7 +2990,7 @@ async function grab(id,guard){
 }
 const rem=k=>{ const e=$("rm-"+k); return e?e.value.trim():""; };
 /* Reads the per-line decisions for a claim. Returns null when a rejected line
-   has no remark, because the engineer needs to know why it was refused. */
+   has no remark, because the employee needs to know why it was refused. */
 function readLineDecisions(k,r,stage){
   const out=[]; let sum=0, rejected=0;
   for(let i=0;i<r.items.length;i++){
@@ -2999,7 +2999,7 @@ function readLineDecisions(k,r,stage){
     if(!d){ out.push({dec:"Accepted",amt:claimed,rem:""}); sum+=claimed; continue; }
     const dec=d.value, note=rm?rm.value.trim():"";
     if(dec==="Rejected"){
-      if(!note){ alert("Line "+(i+1)+" is rejected but has no remark. Write why, so the engineer can correct it."); return null; }
+      if(!note){ alert("Line "+(i+1)+" is rejected but has no remark. Write why, so the employee can correct it."); return null; }
       out.push({dec:"Rejected",amt:0,rem:note}); rejected++;
     } else {
       let amt=a?Number(a.value):claimed;
@@ -3027,7 +3027,7 @@ async function doRecommend(sc,id){
   const [list,r]=await grab(id,x=>x.status===ST.SUB&&x.rmCode===ME); if(!r) return;
   const res=readLineDecisions(k,r,"rm"); if(!res) return;
   applyLineDecisions(r,res,"rm");
-  /* any rejected line sends the claim back so the engineer can revise or drop that line */
+  /* any rejected line sends the claim back so the employee can revise or drop that line */
   if(res.rejected>0){
     const note=rem(k)||(res.all?"All lines rejected":"See the line remarks");
     r.status=ST.REJ; r.rejectedBy=ME; r.rejectedStage="Reporting Manager";
@@ -3059,7 +3059,7 @@ async function doReject(sc,id){
     (x.status===ST.REC&&(x.rgCode===ME||(!x.rgCode&&isHO(ME)))));
   if(!r) return;
   const rk=rem(k);
-  if(!rk){ alert("Write the reason for rejection. The engineer needs it to correct the claim."); return; }
+  if(!rk){ alert("Write the reason for rejection. The employee needs it to correct the claim."); return; }
   const stage = r.status===ST.REC ? "Regional Manager" : "Reporting Manager";
   r.status=ST.REJ;
   r.rejectedBy=ME; r.rejectedStage=stage;
@@ -3173,7 +3173,7 @@ function countSel(){
     $("hoBulkVal").textContent=money(hoOn.reduce((s,b)=>{ const r=(MEM||[]).find(x=>x.id===b.value);
       return s+(r?hoBulkAmt(r):0); },0));
   }
-  /* a branch or engineer box is ticked when every claim under it is, part-ticked when some are */
+  /* a branch or employee box is ticked when every claim under it is, part-ticked when some are */
   document.querySelectorAll("#hoList .gbx").forEach(g=>{
     const k=[].slice.call(($(g.dataset.grp)||document).querySelectorAll(".bx")), n=k.filter(b=>b.checked).length;
     g.checked=k.length>0&&n===k.length; g.indeterminate=n>0&&n<k.length;
@@ -3312,7 +3312,7 @@ function voucher(id){
   '<div class="sheet"><div class="hd"><img src="'+LOGO+'"><div class="t"><b>PROSTARM INFO SYSTEMS LTD.</b><span>Travel Expense Claim Voucher</span></div></div>'+
   '<table class="kv">'+
   '<tr><td>Branch</td><td>'+esc(r.branch)+'</td><td>Voucher Date</td><td>'+dd((r.submittedAt||r.createdAt).slice(0,10))+'</td><td>Voucher No</td><td>'+esc(r.voucher)+'</td></tr>'+
-  '<tr><td>Claim No</td><td>'+esc(r.no)+'</td><td>Engineer</td><td>'+esc(r.name)+'</td><td>Employee ID</td><td>'+esc(r.by)+'</td></tr>'+
+  '<tr><td>Claim No</td><td>'+esc(r.no)+'</td><td>Employee</td><td>'+esc(r.name)+'</td><td>Employee ID</td><td>'+esc(r.by)+'</td></tr>'+
   '<tr><td>Designation</td><td>'+esc(r.desig)+'</td><td>Zone</td><td>'+esc(r.zone)+'</td><td>Claim Period</td><td>'+dd(r.perFrom)+' to '+dd(r.perTo)+'</td></tr>'+
   '<tr><td>Reporting Mgr</td><td>'+esc(r.rmCode?nm(r.rmCode):"Not applicable")+'</td><td>Regional Mgr</td><td>'+esc(r.rgCode?nm(r.rgCode):"Not applicable")+'</td><td>Branch Mgr</td><td>'+esc(r.bhCode?nm(r.bhCode):"—")+'</td></tr>'+
   '<tr><td>Customer</td><td>'+esc(r.custName)+'</td><td>Segment</td><td>'+esc(r.segment)+'</td><td>Ticket / UID</td><td>'+esc(r.ticket+(r.uid?" / "+r.uid:""))+'</td></tr>'+
@@ -3368,6 +3368,10 @@ function buildHoFilters(){
   const hoRefilter=()=>{ Object.keys(HO_OPEN).forEach(k=>delete HO_OPEN[k]); refresh(); };
   ["hEmp","hZone","hBranch","hRm","hStatus","hPay","hMonth","hFrom","hTo"].forEach(i=>$(i).addEventListener("change",hoRefilter));
   /* picking a claim month also points the food report at that month */
+  ["hFrom","hTo"].forEach(i=>$(i).addEventListener("change",()=>{
+    if($("hFrom").value&&$("foodFrom")) $("foodFrom").value=$("hFrom").value;
+    if($("hTo").value&&$("foodTo")) $("foodTo").value=$("hTo").value;
+  }));
   $("hMonth").addEventListener("change",()=>{
     const m=$("hMonth").value; if(!m||!$("foodFrom")) return;
     $("foodFrom").value=m+"-01"; $("foodTo").value=m+"-"+pad(new Date(+m.slice(0,4),+m.slice(5,7),0).getDate());
@@ -3376,7 +3380,7 @@ function buildHoFilters(){
 }
 /* Wired once at load so the buttons work whenever the HO tab is reachable. */
 /* Everyone can export, but only what their role already lets them see:
-   an engineer their own claims, a manager their team over the report dates,
+   an employee their own claims, a manager their team over the report dates,
    HO Admin the whole filtered set. */
 function scopeMine(){ return (MEM||[]).filter(r=>cleanCode(r.by)===cleanCode(ME)); }
 /* Everything this person checks as L1, whatever stage it has since reached. Scoping to
@@ -3409,11 +3413,11 @@ function bind(id,fn){
 }
 function wireExportButtons(){
   bind("xlPay",     ()=>runExport(exportPayment,"Payment file",   true,  ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
-  bind("xlCrm",     ()=>runExport(exportCrm,    "CRM format file",false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
-  bind("xlTat",     ()=>runExport(exportTat,    "TAT report",     false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
+  bind("xlCrm",     ()=>runExport(withJourneyRange(exportCrm),"CRM format file",false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
+  bind("xlTat",     ()=>runExport(withJourneyRange(exportTat),"TAT report",     false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
   if($("foodFrom")&&!$("foodFrom").value){ const d=foodDefaultRange(); $("foodFrom").value=d[0]; $("foodTo").value=d[1]; }
   bind("xlFood", exportFoodReport);
-  bind("xlLines",   ()=>runExport(exportLineItems,"line item report",false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
+  bind("xlLines",   ()=>runExport(withJourneyRange(exportLineItems),"line item report",false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
   bind("mineXlPay", ()=>runExport(exportPayment,"Payment file",   true,  scopeMine, "your own claims", ME));
   bind("mineXlCrm", ()=>runExport(exportCrm,    "CRM format file",false, scopeMine, "your own claims", ME));
   bind("chkXlPay",  ()=>runExport(exportPayment,"Payment file",   true,  scopeCheck,   "the claims you check", "Check_"+ME));
@@ -3461,11 +3465,31 @@ function hoFilter(list,noDates){
     else if(hs&&r.status!==hs) return false;
     if(v("hPay")&&((r.pay&&r.pay.status)||"")!==v("hPay")) return false;
     if(v("hMonth")&&(dkey(r.claimDate||r.perFrom)||"").slice(0,7)!==v("hMonth")) return false;
-    const ap=((Array.isArray(r.trail)?r.trail:[]).filter(t=>String(t&&t.act||"")==="Approved").pop()||{}).ts;
-    if(v("hFrom")&&(!ap||dkey(ap)<dkey(v("hFrom")))) return false;
-    if(v("hTo")&&(!ap||dkey(ap)>dkey(v("hTo")))) return false;
+    /* Journey Date From / To: the claim stays if at least one of its journeys falls in the range */
+    const jf=v("hFrom"), jt=v("hTo");
+    if(jf||jt){
+      const its=Array.isArray(r.items)&&r.items.length?r.items:[{}];
+      if(!its.some(it=>{ const d=dkey(it.date||r.claimDate||r.perFrom)||"";
+        return d && (!jf||d>=jf) && (!jt||d<=jt); })) return false;
+    }
     return true;
   });
+}
+/* While a CRM, TAT or Line Item download runs from the HO Admin tab with Journey Date From / To
+   set, only the journeys inside that range go into its line sheets, Summary and Food Overview.
+   The Payment File is left whole: a claim is paid as a whole. */
+let LINE_RANGE=null;
+function inLineRange(r,it){
+  if(!LINE_RANGE) return true;
+  const d=dkey((it&&it.date)||r.claimDate||r.perFrom)||"";
+  return !!d && (!LINE_RANGE.from||d>=LINE_RANGE.from) && (!LINE_RANGE.to||d<=LINE_RANGE.to);
+}
+function withJourneyRange(fn){
+  return list=>{
+    const f=$("hFrom")?$("hFrom").value:"", t=$("hTo")?$("hTo").value:"";
+    LINE_RANGE=(f||t)?{from:f,to:t}:null;
+    try{ return fn(list); } finally{ LINE_RANGE=null; }
+  };
 }
 /* ================= XLSX WRITER =================
    Writes a real multi-sheet .xlsx in the browser: a ZIP of XML parts, stored
@@ -3695,12 +3719,12 @@ function xlsxDownload(fileName, sheets){
 
 /* ================= FOOD EXPENSE ANALYSIS (HO ADMIN) =================
    The month-by-month food report, in the layout HO Admin already uses: an overview with
-   changes and observations, band summaries by zone and branch, zone / branch / engineer
+   changes and observations, band summaries by zone and branch, zone / branch / employee
    sheets, every food line, and notes. It covers the claim dates chosen beside the button
    and honours the HO Admin filters above it, except Approved From / To, because this
    report is about when the expense happened, not when it was approved.
 
-   Every food line is placed in a band by the engineer's TOTAL kilometres that day across
+   Every food line is placed in a band by the employee's TOTAL kilometres that day across
    all travel modes. That day total is taken from every live claim, so narrowing the claim
    status filter never moves a day from one band to another. */
 const FOOD_MODE_RX=/^(breakfast|lunch|dinner|food|restaurants?|tea\s*-\s*snack)$/i;
@@ -3729,13 +3753,17 @@ function foodMonths(from,to){
   }
   return out;
 }
-function hoFilterSummary(){
+/* withDates: also list Claim month and Journey date, for downloads that apply them (the Food
+   Expense Analysis has its own dates and ignores those boxes) */
+function hoFilterSummary(withDates){
   const out=[];
   [["hEmp","Employee"],["hZone","Zone"],["hBranch","Branch"],["hRm","Reporting Manager"],
-   ["hStatus","Claim status"],["hPay","Payment status"]].forEach(([id,l])=>{
+   ["hStatus","Claim status"],["hPay","Payment status"]].concat(withDates?[["hMonth","Claim month"]]:[]).forEach(([id,l])=>{
     const el=$(id);
     if(el&&el.value) out.push(l+": "+(((el.selectedOptions||[])[0]||{}).textContent||el.value));
   });
+  if(withDates&&$("hFrom")&&($("hFrom").value||$("hTo").value))
+    out.push("Journey date: "+($("hFrom").value?dd($("hFrom").value):"start")+" to "+($("hTo").value?dd($("hTo").value):"latest"));
   return out;
 }
 const xlSerial = iso => (Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))-Date.UTC(1899,11,30))/864e5;
@@ -3750,7 +3778,7 @@ function buildFoodReport(from,to){
   const live = r => r.status!==ST.DRAFT && (keepRej || !isRejected(r.status));
   const scoped = hoFilter(MEM||[], true).filter(live);
 
-  /* each engineer's kilometres per day, from every live claim */
+  /* each employee's kilometres per day, from every live claim */
   const dayKm={};
   (MEM||[]).filter(live).forEach(r=>(Array.isArray(r.items)?r.items:[]).forEach(it=>{
     if(it.cat!=="Travel"||lineRejected(it)) return;
@@ -3804,7 +3832,7 @@ function buildFoodReport(from,to){
                     : (months[0].y===months[N-1].y ? months[0].upper+"–"+months[N-1].upper+" "+months[0].y
                                                     : months[0].upper+" "+months[0].y+"–"+months[N-1].upper+" "+months[N-1].y);
   const filters=hoFilterSummary();
-  const scopeTxt=(filters.length?filters.join(" · "):"All branches")+" — Food lines only, banded by the engineer's total KM that day";
+  const scopeTxt=(filters.length?filters.join(" · "):"All branches")+" — Food lines only, banded by the employee's total KM that day";
   const last=N-1, prev=N-2;
   const chgHead=N>1?["Change "+months[last].short+" vs "+months[prev].short,"% "+months[last].short+" vs "+months[prev].short]:[];
 
@@ -3829,21 +3857,21 @@ function buildFoodReport(from,to){
     ["Food Expense (₹)",3,"num",t=>r2(t.food),null,true],
     ["Total Expense (₹)",6,"num",t=>r2(t.total)],
     ["Food share of Expense",6,"pct",t=>div(t.food,t.total),c=>"=IFERROR("+c+"8/"+c+"9,0)"],
-    ["Food Exp Charged - Engineer Travel in a day from 0-100 KM",6,"num",t=>r2(t.lo)],
-    ["Food Exp Charged - Engineer Travel in a day from 101-150 KM",6,"num",t=>r2(t.mid)],
-    ["Food Exp Charged - Engineer Travel in a day more than 150 KM",6,"num",t=>r2(t.hi)],
+    ["Food Exp Charged - Employee Travel in a day from 0-100 KM",6,"num",t=>r2(t.lo)],
+    ["Food Exp Charged - Employee Travel in a day from 101-150 KM",6,"num",t=>r2(t.mid)],
+    ["Food Exp Charged - Employee Travel in a day more than 150 KM",6,"num",t=>r2(t.hi)],
     ["   of which Food on days with no KM recorded (₹)",22,"num",t=>r2(t.nokm)],
     ["Food lines claimed",6,"num",t=>t.lines],
-    ["Engineer-days with Food",6,"num",t=>t.fd],
+    ["Employee-days with Food",6,"num",t=>t.fd],
     ["   Food-days at 0-100 KM",22,"num",t=>t.fdlo],
     ["   Food-days at 101-150 KM",22,"num",t=>t.fdmid],
     ["   Food-days at more than 150 KM",22,"num",t=>t.fdhi],
     ["   Food-days with no KM recorded",22,"num",t=>t.fdno],
-    ["No of Engineer Claim Food",6,"num",t=>t.fe],
-    ["Active Engineers",6,"num",t=>t.ae],
-    ["% of Engineers claiming Food",6,"pct",t=>div(t.fe,t.ae),c=>"=IFERROR("+c+"21/"+c+"22,0)"],
+    ["No of Employee Claim Food",6,"num",t=>t.fe],
+    ["Active Employees",6,"num",t=>t.ae],
+    ["% of Employees claiming Food",6,"pct",t=>div(t.fe,t.ae),c=>"=IFERROR("+c+"21/"+c+"22,0)"],
     ["Avg Food per Food-day (₹)",6,"num",t=>div(t.food,t.fd),c=>"=IFERROR("+c+"8/"+c+"16,0)"],
-    ["Avg Food per Engineer claiming (₹)",6,"num",t=>div(t.food,t.fe),c=>"=IFERROR("+c+"8/"+c+"21,0)"],
+    ["Avg Food per Employee claiming (₹)",6,"num",t=>div(t.food,t.fe),c=>"=IFERROR("+c+"8/"+c+"21,0)"],
     ["Share of Food on days above 150 KM",6,"pct",t=>div(t.hi,t.food),c=>"=IFERROR("+c+"13/"+c+"8,0)"],
     ["Share of Food on days with no KM recorded",6,"pct",t=>div(t.nokm,t.food),c=>"=IFERROR("+c+"14/"+c+"8,0)"]
   ];
@@ -3878,12 +3906,12 @@ function buildFoodReport(from,to){
       " — about "+(Math.round(div(ALL[last].food,ALL[last].total)*1000)/10).toFixed(1)+"% of total expense in "+months[last].lbl+".");
     obs.push("Food charged on days above 150 KM was "+andList(ALL.map((t,i)=>Math.round(div(t.hi,t.food)*100)+"%"+(i?"":" of food spend")+" in "+months[i].lbl))+".");
     const brNo=Object.keys(B).map(k=>[k,B[k].reduce((a,t)=>a+t.nokm,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
-    obs.push("Food on days with no KM recorded: "+andList(ALL.map((t,i)=>fm(t.nokm)+" ("+t.fdno+" engineer-day"+(t.fdno===1?"":"s")+") in "+months[i].lbl))+"."+
+    obs.push("Food on days with no KM recorded: "+andList(ALL.map((t,i)=>fm(t.nokm)+" ("+t.fdno+" employee-day"+(t.fdno===1?"":"s")+") in "+months[i].lbl))+"."+
       (brNo.length?" Most over the period: "+brNo.map(x=>x[0]+" ("+fm(x[1])+")").join(", ")+".":""));
-    obs.push("Engineers claiming food: "+ALL.map((t,i)=>t.fe+" of "+t.ae+" ("+months[i].lbl+")").join(", ")+".");
+    obs.push("Employees claiming food: "+ALL.map((t,i)=>t.fe+" of "+t.ae+" ("+months[i].lbl+")").join(", ")+".");
     const topB=byFood(B).filter(k=>sumFood(B[k])>0).slice(0,3), topE=byFood(E).filter(k=>sumFood(E[k])>0).slice(0,3);
     obs.push("Highest food spend over the period by branch: "+topB.map(k=>k+" ("+fm(sumFood(B[k]))+")").join(", ")+
-      "; by engineer: "+topE.map(k=>info[k].name+" ("+k+", "+fm(sumFood(E[k]))+")").join(", ")+".");
+      "; by employee: "+topE.map(k=>info[k].name+" ("+k+", "+fm(sumFood(E[k]))+")").join(", ")+".");
   }
   obs.forEach((t,i)=>{
     const r=31+i; ov.push([C((i+1)+". "+t,26)].concat(fill(ovCols-1,26)));
@@ -3906,18 +3934,18 @@ function buildFoodReport(from,to){
       grp.length?"="+grp.map(r=>L(2+i)+r).join("+"):null))));
     rows.push([]);
     const nr=rows.length+1;
-    rows.push([C("Each "+word+" row (yellow) is the total of the three bands beneath it. Bands are set by the engineer's total KM on that date across all travel modes; 0-100 KM includes days with no KM recorded.",8)]);
+    rows.push([C("Each "+word+" row (yellow) is the total of the three bands beneath it. Bands are set by the employee's total KM on that date across all travel modes; 0-100 KM includes days with no KM recorded.",8)]);
     return {name:name, rows:rows, widths:[30].concat(months.map(()=>14)),
             opt:{freeze:"B2", heights:{1:30}, merges:["A"+nr+":"+L(Math.max(2,1+N))+nr]}};
   };
   const zOrder=byFood(Z), bOrder=byFood(B);
 
-  /* ---------------- 4-6. Zone / Branch / Engineer wise ---------------- */
+  /* ---------------- 4-6. Zone / Branch / Employee wise ---------------- */
   const wideSheet=(name,title,note,lead,leadW,keys,ent,leadOf,withEng)=>{
     const blocks=[["Food Expense (₹)","food",true],["0-100 KM day (₹)","lo"],["101-150 KM day (₹)","mid"],
-      ["More than 150 KM day (₹)","hi"],["of which no KM recorded (₹)","nokm"],["Engineer-days with Food","fd"],
+      ["More than 150 KM day (₹)","hi"],["of which no KM recorded (₹)","nokm"],["Employee-days with Food","fd"],
       ["Avg Food per Food-day (₹)","avg"],["Total Expense (₹)","total"],["Food share of Expense","share"]];
-    if(withEng) blocks.push(["No of Engineer Claim Food","fe"]);
+    if(withEng) blocks.push(["No of Employee Claim Food","fe"]);
     const nl=lead.length, pos={}; let c=nl+1;
     blocks.forEach(b=>{ pos[b[1]]=c; c+=N+(b[2]&&N>1?2:0); });
     const lastCol=c-1;
@@ -3981,16 +4009,16 @@ function buildFoodReport(from,to){
   const branchSheet=wideSheet("Branch wise","FOOD EXPENSE — BRANCH WISE ("+span+")",
     "Branches in order of food spend over the period. A blank month means the branch had no claims that month.",
     ["Zone","Branch"],[12,17],bOrder,B,k=>[zoneOfB[k]||"",k],true);
-  const engSheet=wideSheet("Engineer wise","FOOD EXPENSE — ENGINEER WISE ("+span+")",
-    "The "+engKeys.length+" engineer"+(engKeys.length===1?"":"s")+" who claimed food in at least one month, highest food spend first. Blank = no claims at all that month; 0 = claims but no food.",
-    ["Zone","Branch","Engineer","Emp ID"],[12,17,26,9],engKeys,E,k=>[info[k].zone,info[k].branch,info[k].name,k],false);
+  const engSheet=wideSheet("Employee wise","FOOD EXPENSE — EMPLOYEE WISE ("+span+")",
+    "The "+engKeys.length+" employee"+(engKeys.length===1?"":"s")+" who claimed food in at least one month, highest food spend first. Blank = no claims at all that month; 0 = claims but no food.",
+    ["Zone","Branch","Employee","Emp ID"],[12,17,26,9],engKeys,E,k=>[info[k].zone,info[k].branch,info[k].name,k],false);
 
   /* ---------------- 7. Food Lines ---------------- */
   lines.sort((a,b)=>a.d.localeCompare(b.d)||a.b.localeCompare(b.b)||a.eng.localeCompare(b.eng));
-  const FH=["Month","Journey Date","Zone","Branch","Engineer","Emp ID","Ticket / Case No","Customer",
-    "Expense Type","Journey Mode / Description","Food Amount (₹)","Engineer's Day KM","Day KM Band","Approval Status","Claim No"];
+  const FH=["Month","Journey Date","Zone","Branch","Employee","Emp ID","Ticket / Case No","Customer",
+    "Expense Type","Journey Mode / Description","Food Amount (₹)","Employee's Day KM","Day KM Band","Approval Status","Claim No"];
   const fl=[[C("FOOD EXPENSE — EVERY FOOD LINE COUNTED ("+span+")",7)].concat(fill(FH.length-1,7)),
-    [C("Day KM = the engineer's total KM on that date across all travel modes. Use the filters to check any figure in the other sheets.",8)],[],
+    [C("Day KM = the employee's total KM on that date across all travel modes. Use the filters to check any figure in the other sheets.",8)],[],
     FH.map(h=>C(h,10))];
   lines.forEach(x=>fl.push([C(x.m,4),C(xlSerial(x.d),16),C(x.z,4),C(x.b,4),C(x.eng,4),C(x.by,4),C(x.ticket,4),
     C(x.cust,4),C(x.cat,4),C(x.mode,4),C(r2(x.amt),15),C(r2(x.km),15),C(x.band,4),C(x.status,4),C(x.no,4)]));
@@ -4003,15 +4031,15 @@ function buildFoodReport(from,to){
   /* ---------------- 8. Notes ---------------- */
   const notes=[
     ["Period", dd(from)+" to "+dd(to)+" — "+andList(months.map(m=>m.lbl))+". Months are calendar months; a month cut by the dates shows the days it covers."],
-    ["Filters", (filters.length?"HO Admin filters applied: "+filters.join("; ")+".":"No HO Admin filter set — all branches, engineers and statuses.")+
+    ["Filters", (filters.length?"HO Admin filters applied: "+filters.join("; ")+".":"No HO Admin filter set — all branches, employees and statuses.")+
       " Approved From / Approved To are not applied: this report goes by the date of the expense."],
     ["Sources","The application's claim book at the time of download. Drafts are excluded, and so are rejected claims and lines an approver rejected"+(keepRej?" — except that Rejected claims are included here because Claim Status is set to Rejected":"")+"."],
     ["Food lines","Every line with Expense Type Food, plus any line whose mode is Breakfast, Lunch, Dinner, Tea - Snack, Food or Restaurants. Amount = the line's Final Payable once the claim is approved (the approved total shared across its lines in proportion to what each was allowed); for a claim still in approval, the latest figure an approver set on the line, else the claimed amount."],
-    ["Day KM bands","Each Food line is placed by the engineer's total KM on that date across all travel modes: 0-100 KM (including days with no KM recorded), 101-150 KM, or more than 150 KM. The three bands add up to Food Expense. Day KM is taken from every live claim, so the claim status filter never moves a day between bands."],
-    ["No KM recorded","Food on an engineer-day with no KM on any line — usually public transport entered without KM, or food claimed on a day with no travel line. It is part of the 0-100 KM band and also shown separately."],
-    ["Engineer-days with Food","Distinct engineer + date combinations with at least one Food line (two meals on one day count once). Avg Food per Food-day = Food Expense ÷ engineer-days with Food."],
-    ["Engineer wise","Only engineers with food in at least one month are listed ("+engKeys.length+" engineer"+(engKeys.length===1?"":"s")+"). The Food Lines sheet lists all "+lines.length+" food line"+(lines.length===1?"":"s")+" counted."],
-    ["Blank and zero","In the Zone, Branch and Engineer sheets a blank month means no claims at all that month; 0 means claims but no food."]
+    ["Day KM bands","Each Food line is placed by the employee's total KM on that date across all travel modes: 0-100 KM (including days with no KM recorded), 101-150 KM, or more than 150 KM. The three bands add up to Food Expense. Day KM is taken from every live claim, so the claim status filter never moves a day between bands."],
+    ["No KM recorded","Food on an employee-day with no KM on any line — usually public transport entered without KM, or food claimed on a day with no travel line. It is part of the 0-100 KM band and also shown separately."],
+    ["Employee-days with Food","Distinct employee + date combinations with at least one Food line (two meals on one day count once). Avg Food per Food-day = Food Expense ÷ employee-days with Food."],
+    ["Employee wise","Only employees with food in at least one month are listed ("+engKeys.length+" employee"+(engKeys.length===1?"":"s")+"). The Food Lines sheet lists all "+lines.length+" food line"+(lines.length===1?"":"s")+" counted."],
+    ["Blank and zero","In the Zone, Branch and Employee sheets a blank month means no claims at all that month; 0 means claims but no food."]
   ];
   if(noLines) notes.push(["Not counted",noLines+" claim(s) in the period carried no line detail when this report was built and are not counted. Press Refresh on HO Admin and download again."]);
   const nt=[[C("HOW THIS FOOD ANALYSIS WAS BUILT",7),C("",7)],[]];
@@ -4064,14 +4092,14 @@ function claimFinalPayable(r){
   if(!its.length) return stageAmt(r.payable)||stageAmt(r.approved)||0;
   return its.reduce((s,it)=>{ const v=linePayable(r,it); return s+(v===""||v==null?0:Number(v)||0); },0);
 }
-/* One row per engineer, grouped by branch, with branch subtotals and a grand total.
-   Expense Claim is what the engineer claimed; Final Payable is what will be paid. */
+/* One row per employee, grouped by branch, with branch subtotals and a grand total.
+   Expense Claim is what the employee claimed; Final Payable is what will be paid. */
 function summarySheet(list){
-  const head=["Branch","Engineer ID","Engineer","Claim From Date","Claim To Date","Days Count","Nos of Calls",
+  const head=["Branch","Employee ID","Employee","Claim From Date","Claim To Date","Days Count","Nos of Calls",
     "KM Travel","Expense Claim","Final Payable","No of Bike Trips",
     "Bike Trips within "+BIKE_SLAB.limit+" KM/day","Bike Trips above "+BIKE_SLAB.limit+" KM/day",
     "No of Public Trans Trip","No of Other Mode Trips","Total Trips"];
-  /* A Bike trip is banded by the engineer's total Bike KM that day across every live claim,
+  /* A Bike trip is banded by the employee's total Bike KM that day across every live claim,
      the same test that sets the ₹4 / ₹3 rate, so the band agrees with the rate paid.
      Own Vehicle trips are counted in No of Bike Trips but sit in neither band: the slab
      applies to Bike only. */
@@ -4088,26 +4116,37 @@ function summarySheet(list){
   Object.keys(bikeDay).forEach(k=>{ const p=k.split("|"), dk=p[0]+"|"+p[1]; bikeKm[dk]=(bikeKm[dk]||0)+bikeDay[k]; });
   const by={};
   list.forEach(r=>{
+    const allIts=Array.isArray(r.items)?r.items:[];
+    const ranged=LINE_RANGE?allIts.filter(it=>inLineRange(r,it)):allIts;
+    if(LINE_RANGE&&!ranged.length) return;
     const code=r.by||"", key=(r.branch||"")+"|"+code;
     const g = by[key] || (by[key]={branch:r.branch||"",code:code,name:r.name||(EMP[code]?EMP[code].n:""),
       dates:{}, calls:new Set(), km:0, amt:0, fp:0, bike:0, blo:0, bhi:0, pub:0, oth:0});
     const d=dkey(r.claimDate||r.perFrom);
-    if(d) g.dates[d]=1;
-    g.amt += Number(r.claimed)||0;
-    g.fp  += claimFinalPayable(r);
+    if(LINE_RANGE){
+      /* only the journeys inside Journey Date From / To */
+      ranged.forEach(it=>{ const ld=dkey(it.date||r.claimDate||r.perFrom); if(ld) g.dates[ld]=1; });
+      g.amt += ranged.reduce((a,it)=>a+(Number(it.amt)||0),0);
+      g.fp  += ranged.reduce((a,it)=>{ const v=linePayable(r,it); return a+(v===""||v==null?0:Number(v)||0); },0);
+    } else {
+      if(d) g.dates[d]=1;
+      g.amt += Number(r.claimed)||0;
+      g.fp  += claimFinalPayable(r);
+    }
     /* Nos of Calls, counted as on the Management tab: a distinct ticket number; where the
        ticket is blank or a run of zeros the UID; where both are missing, the line itself.
        Old claims that kept the ticket only at claim level fall back to it. */
-    const its=Array.isArray(r.items)?r.items:[];
+    const its=allIts;
     const legacy=its.every(x=>!String(x.ticket||"").trim()&&!String(x.uid||"").trim());
     its.forEach((it,i)=>{
+      if(!inLineRange(r,it)) return;
       const tk=legacy?r.ticket:it.ticket, uid=legacy?r.uid:it.uid;
       g.calls.add(!isPlaceholder(tk) ? "T:"+String(tk).trim().toUpperCase()
                 : !isPlaceholder(uid) ? "U:"+String(uid).trim().toUpperCase()
                 : "L:"+r.id+":"+i);
     });
     if(!its.length) g.calls.add("C:"+r.id);
-    its.forEach(it=>{
+    ranged.forEach(it=>{
       if(it.cat!=="Travel") return;
       g.km += Number(it.km)||0;
       if(TRIP_BIKE.indexOf(it.mode)>-1){
@@ -4156,7 +4195,7 @@ function summarySheet(list){
       {v:grand.bike,s:3},{v:grand.blo,s:3},{v:grand.bhi,s:3},{v:grand.pub,s:3},{v:grand.oth,s:3},
       {v:grand.bike+grand.pub+grand.oth,s:3}]);
   }
-  /* branch subtotal rows carry their own from/to, filled from the first engineer in the branch */
+  /* branch subtotal rows carry their own from/to, filled from the first employee in the branch */
   return {name:"Summary", rows:rows,
     widths:[16,12,26,15,15,10,11,11,14,14,14,22,22,20,20,11]};
 }
@@ -4171,7 +4210,7 @@ function detailSheet(name, head, rows, widths){
    The same metrics as the Food Expense Analysis overview, on Final Payable amounts, totalled
    over the claims in that download only, so it follows whatever filters or scope produced the download. Drafts,
    rejected claims (unless every claim in the download is rejected) and lines an approver
-   rejected are left out. Each food line is banded by the engineer's total travel KM that day,
+   rejected are left out. Each food line is banded by the employee's total travel KM that day,
    taken from every live claim, exactly as in the full Food Expense Analysis. */
 function foodOverviewSheet(list){
   list=(list||[]).filter(r=>r&&r.status!==ST.DRAFT);
@@ -4191,7 +4230,7 @@ function foodOverviewSheet(list){
     if(seen.has(r.id)) return; seen.add(r.id);
     const by=cleanCode(r.by);
     (Array.isArray(r.items)?r.items:[]).forEach(it=>{
-      if(lineRejected(it)) return;
+      if(lineRejected(it)||!inLineRange(r,it)) return;
       const d=dkey(it.date||r.claimDate||r.perFrom); if(!d) return;
       /* amounts are the line's Final Payable, as in the CRM file; a line with no payable
          yet (claim not sanctioned and no approver decision on it) is left out entirely */
@@ -4211,9 +4250,9 @@ function foodOverviewSheet(list){
   [ ["Food Expense (₹)",3,17,r2(t.food)],
     ["Total Expense (₹)",6,11,r2(t.total)],
     ["Food share of Expense",6,14,div(t.food,t.total)],
-    ["Food Exp Charged - Engineer Travel in a day from 0-100 KM",6,11,r2(t.lo)],
-    ["Food Exp Charged - Engineer Travel in a day from 101-150 KM",6,11,r2(t.mid)],
-    ["Food Exp Charged - Engineer Travel in a day more than 150 KM",6,11,r2(t.hi)]
+    ["Food Exp Charged - Employee Travel in a day from 0-100 KM",6,11,r2(t.lo)],
+    ["Food Exp Charged - Employee Travel in a day from 101-150 KM",6,11,r2(t.mid)],
+    ["Food Exp Charged - Employee Travel in a day more than 150 KM",6,11,r2(t.hi)]
   ].forEach(([l,ls,vs,v])=>rows.push([{v:l,s:ls},{v:v,s:vs}]));
   return {name:"Food Overview", rows:rows, widths:[56,32.7], opt:{freeze:"B2", heights:{1:30}}};
 }
@@ -4313,9 +4352,9 @@ function tatStages(r){
     stage: settled ? (closed?"Closed":"Paid")
          : app ? "With HO Admin for payment"
          : rec ? "With Regional Manager"
-         : rej ? "Rejected — with the engineer"
+         : rej ? "Rejected — with the employee"
          : "With Reporting Manager",
-    pendingAt: settled ? "" : (app?"HO Admin":rec?"Regional Manager":rej?"Engineer":"Reporting Manager"),
+    pendingAt: settled ? "" : (app?"HO Admin":rec?"Regional Manager":rej?"Employee":"Reporting Manager"),
     pendingDays: settled ? "" : (app?openDays(app):rec?openDays(rec):openDays(sub))
   };
 }
@@ -4355,6 +4394,7 @@ function exportTat(list){
         r.status||"",(r.pay&&r.pay.status)||"",(r.pay&&r.pay.ref)||""]);
       if(!items.length){ skipped.push(r.no||r.id); return; }
       items.forEach((it,i)=>{
+        if(!inLineRange(r,it)) return;
         rows.push([r.branch||"",r.zone||"",r.by||"",r.name||"",r.no||"",r.voucher||"",i+1,
           lineRef(r,it,"ticket"), lineRef(r,it,"uid"), it.custName||r.custName||"",
           it.segment||r.segment||"", it.purpose||r.purpose||"",
@@ -4403,7 +4443,7 @@ function exportTat(list){
   }
   sum.push(["",""]);
   sum.push(["PENDING NOW","Claims / Average days waiting"]);
-  ["Reporting Manager","Regional Manager","HO Admin","Engineer"].forEach(w=>{
+  ["Reporting Manager","Regional Manager","HO Admin","Employee"].forEach(w=>{
     const sel=claims.filter(c=>c[23]===w);
     if(sel.length) sum.push([w, sel.length+"  /  "+avg(sel.map(c=>c[24]))]);
   });
@@ -4421,7 +4461,7 @@ function exportTat(list){
   const sheets=[
     detailSheet("TAT summary",["Measure","Value"],sum,[42,36]),
     detailSheet("By branch",bh,byKey(0),[20,10,18,18,20,14,12]),
-    detailSheet("By engineer",["Engineer","Claims","Avg submit to RM","Avg RM to RG","Avg with HO Admin","Avg total","Still open"],
+    detailSheet("By employee",["Employee","Claims","Avg submit to RM","Avg RM to RG","Avg with HO Admin","Avg total","Still open"],
       byKey(3),[26,10,18,18,20,14,12]),
     detailSheet("Line item TAT",head,rows,
       [18,12,12,22,22,22,8, 20,14,24,18,28, 14,20,18,18,12,14,14,
@@ -4446,7 +4486,7 @@ function lineRef(r,it,field){
    One row per expense line, in the 21-column layout HO Admin works from (the bulk-upload
    columns plus three worked out). It covers exactly the claims the HO Admin filters show.
 
-   Day Bike KM is the engineer's total Bike kilometres on that date, taken from every live
+   Day Bike KM is the employee's total Bike kilometres on that date, taken from every live
    claim so that narrowing a filter never changes a day's rate; Rate Applied follows the
    same rule the portal charges by (up to the day limit ₹4, above it ₹3 on the whole day;
    Own Vehicle at its flat rate). Approved Amount is what the approvers allowed on that
@@ -4454,13 +4494,13 @@ function lineRef(r,it,field){
 function exportLineItems(list){
   const head=["Ticket ID / Case ID *","UID","Customer Name *","Customer Segment *","Purpose Of Travel *",
     "Journey Date *","Expense Type *","Journey From Location *","Journey From Pincode *","Journey To Location *",
-    "Journey To Pincode *","Journey Mode *","KM Travel *","Claimed Amount (INR) *","Engineer ID *",
-    "Engineer Name","Branch Name","Region","Day Bike KM (auto)","Rate Applied (auto)","Approved Amount",
+    "Journey To Pincode *","Journey Mode *","KM Travel *","Claimed Amount (INR) *","Employee ID *",
+    "Employee Name","Branch Name","Region","Day Bike KM (auto)","Rate Applied (auto)","Approved Amount",
     "Claim No","Claim Status"];
   const live=r=>r.status!==ST.DRAFT&&!isRejected(r.status);
   const bikeDay={};
   (MEM||[]).filter(live).forEach(r=>(Array.isArray(r.items)?r.items:[]).forEach(it=>{
-    /* every Bike leg the engineer claimed that day, as the portal counts it when pricing */
+    /* every Bike leg the employee claimed that day, as the portal counts it when pricing */
     if(it.cat!=="Travel"||it.mode!=="Bike") return;
     const d=dkey(it.date||r.claimDate||r.perFrom); if(!d) return;
     const k=cleanCode(r.by)+"|"+d; bikeDay[k]=(bikeDay[k]||0)+(Number(it.km)||0);
@@ -4472,6 +4512,7 @@ function exportLineItems(list){
     if(!items.length){ noLines.push(r.no||r.id); return; }
     const by=cleanCode(r.by), emp=EMP[by]||{};
     items.forEach((it,li)=>{
+      if(!inLineRange(r,it)) return;
       const d=dkey(it.date||r.claimDate||r.perFrom)||"";
       const travel=it.cat==="Travel", bike=travel&&it.mode==="Bike", own=travel&&it.mode==="Own Vehicle";
       const dayKm=bike?(bikeDay[by+"|"+d]||Number(it.km)||0):"";
@@ -4506,10 +4547,10 @@ function exportLineItems(list){
   const sheets=[{name:"Line Items", rows:rows,
     widths:[17,15,26,14,20,12,11,34,11,34,11,12,9,12,11,24,15,11,12,10,12,24,30],
     opt:{freeze:"C2", heights:{1:30}, autoFilter:"A1:W"+rows.length}}];
-  const f=hoFilterSummary();
+  const f=hoFilterSummary(true);
   const notes=[["Filters", f.length?f.join("; "):"No HO Admin filter set — every claim in view."],
     ["Claims",list.length+" claim(s), "+recs.length+" line(s)."],
-    ["Day Bike KM","The engineer's total Bike KM on that date across all their claims, every leg claimed (drafts and rejected claims excluded). Own Vehicle KM does not count towards it."],
+    ["Day Bike KM","The employee's total Bike KM on that date across all their claims, every leg claimed (drafts and rejected claims excluded). Own Vehicle KM does not count towards it."],
     ["Rate Applied","Bike: ₹"+BIKE_SLAB.low+" per KM when the day's Bike KM is "+BIKE_SLAB.limit+" or less, ₹"+BIKE_SLAB.high+" per KM on the whole day above it. Own Vehicle: ₹"+OWN_VEHICLE_RATE+" per KM. Other modes are claimed at actual bills."],
     ["Approved Amount","The line's Final Payable. Once the claim is approved, the approved total is shared across its lines in proportion to what each was allowed, so the lines add up to the claim's Final Payable. Before approval: the approver's figure where one is set, else blank; 0 where the line was rejected."],
     ["Generated",dd(todayISO())]];
@@ -4531,7 +4572,7 @@ function exportCrm(list){
    const items=Array.isArray(r.items)?r.items:[];
    const pay=r.pay||{};
    try{
-    items.forEach(it=>rows.push([r.branch,r.by,r.name,lineRef(r,it,"ticket"),lineRef(r,it,"uid"),it.custName||r.custName,it.segment||r.segment,it.date,
+    items.filter(it=>inLineRange(r,it)).forEach(it=>rows.push([r.branch,r.by,r.name,lineRef(r,it,"ticket"),lineRef(r,it,"uid"),it.custName||r.custName,it.segment||r.segment,it.date,
     it.jFrom,it.jFromPin,it.jTo,it.jToPin,it.cat,it.mode,it.km||"",
     r.items.reduce((s,x)=>s+(x.cat==="Travel"&&x.date===it.date?(Number(x.km)||0):0),0)||"",
     /* the figure the bike rate is decided on: Bike kilometres for that date only */
@@ -4730,7 +4771,7 @@ const BCOL={ticket:1,uid:2,custName:3,segment:4,purpose:5,date:6,expType:7,
   fromLoc:8,fromPin:9,toLoc:10,toPin:11,mode:12,km:13,amount:14,
   eng:15,claimType:19,category:20,dept:21,currency:24,project:25};
 const BHDR=[[1,"Ticket ID"],[2,"UID"],[3,"Customer Name"],[4,"Customer Segment"],
-  [5,"Purpose Of Travel"],[6,"Journey Date"],[7,"Expense Type"],[15,"Engineer ID"]];
+  [5,"Purpose Of Travel"],[6,"Journey Date"],[7,"Expense Type"],[15,["Employee ID","Engineer ID"]]];   /* the older template says Engineer ID: both accepted */
 const TYPE_MAP={"Travel":"Travel","Hotel":"Hotel","Food":"Food","Misc":"Misc"};
 const TYPE_DEFAULT_MODE={"Hotel":"Hotel","Food":"Restaurants","Misc":"Others"};
 let BATCH=null;
@@ -4780,7 +4821,8 @@ const cellNum=v=>{ if(v==null||v==="") return null; const n=Number(v); return is
 async function parseBatch(grid,fileName){
   const hdr=grid[HDR_ROW];
   if(!hdr){ bToast("Row 2 of the sheet has no column headers. Use the issued template.",false); return; }
-  const missing=BHDR.filter(h=>cellStr(hdr[h[0]]).toLowerCase().indexOf(h[1].toLowerCase())<0).map(h=>h[1]);
+  const missing=BHDR.filter(h=>{ const want=[].concat(h[1]), got=cellStr(hdr[h[0]]).toLowerCase();
+    return !want.some(w=>got.indexOf(w.toLowerCase())>-1); }).map(h=>[].concat(h[1])[0]);
   if(missing.length){
     bToast("This file does not match the issued template — "+missing.join(", ")+
       " not found in the expected column"+(missing.length>1?"s":"")+
@@ -4851,8 +4893,8 @@ async function parseBatch(grid,fileName){
       if(!(r.amount>0)) r.err.push("Claimed Amount is required for "+(r.expType||"this")+" rows");
     }
     if(r.amount!=null&&r.amount>500000) r.err.push("Claimed Amount is beyond the 500000 per line limit");
-    if(!r.eng) r.err.push("Engineer ID is blank");
-    else if(!EMP[r.eng]) r.err.push("Engineer ID "+r.eng+" is not in the employee master");
+    if(!r.eng) r.err.push("Employee ID is blank");
+    else if(!EMP[r.eng]) r.err.push("Employee ID "+r.eng+" is not in the employee master");
     else if(!canUploadFor(r.eng)) r.err.push(EMP[r.eng].n+" does not report to you and is not in your branch");
     if(!r.claimType) r.err.push("Claim Type is blank");
     if(!r.category) r.err.push("Travel Category is blank");
@@ -4861,7 +4903,7 @@ async function parseBatch(grid,fileName){
     if(r.currency&&r.currency!=="INR") r.err.push("Claim Currency must be INR");
     if(r.eng&&r.date){
       const k=[r.eng,r.date,r.ticket||"-",r.expType,r.mode].join("|");
-      if(seen[k]) r.warn.push("Repeats row "+seen[k]+" — same engineer, date, ticket, type and mode");
+      if(seen[k]) r.warn.push("Repeats row "+seen[k]+" — same employee, date, ticket, type and mode");
       else seen[k]=r.xl;
     }
   });
@@ -4919,7 +4961,7 @@ function renderBatch(){
   $("bClaims").textContent=claimCount;
   $("bKm").textContent=ok.reduce((s,r)=>s+(r.expType==="Travel"?(r.km||0):0),0)+" KM";
   $("bVal").textContent=money(ok.reduce((s,r)=>s+r.value,0));
-  $("bRows").innerHTML='<table class="itab"><tr><th>Excel row</th><th>Ticket</th><th>Date</th><th>Engineer</th>'+
+  $("bRows").innerHTML='<table class="itab"><tr><th>Excel row</th><th>Ticket</th><th>Date</th><th>Employee</th>'+
     '<th>Type</th><th>Journey</th><th>Ref KM</th><th>Mode</th><th>KM</th><th>Day KM<br><span style="font-weight:400">all modes</span></th><th>Bike Day KM</th><th>Rate</th>'+
     '<th>Value</th><th>Uploaded By (Rep. Mgr)</th><th>Branch</th><th>Approver</th><th>Result</th></tr>'+
     rows.map(r=>{
@@ -4948,14 +4990,14 @@ function renderBatch(){
         '<td>'+esc(e?e.b:"—")+'</td>'+
         '<td>'+esc(appr)+'</td><td>'+result+'</td></tr>';
     }).join("")+'</table>'+
-    '<div class="refnote"><b>KM</b> is recorded on every Travel row whatever the mode. <b>Day KM</b> is that engineer\'s '+
+    '<div class="refnote"><b>KM</b> is recorded on every Travel row whatever the mode. <b>Day KM</b> is that employee\'s '+
     'total distance for the date across every mode, shown for information only. <b>Bike Day KM</b> is the figure the rate '+
     'is actually decided on. Only Bike and Own Vehicle rows are priced from KM — the band is decided '+
     'on the Bike kilometres of that day alone, so two bike legs on one date can push the whole day to ₹'+BIKE_SLAB.high+'/KM. '+
     'Own Vehicle is separate, a flat ₹'+OWN_VEHICLE_RATE+'/KM, and its distance never counts towards the bike band. '+
-    'One engineer on one date becomes <b>one claim</b> with several lines. Ticket, UID, Customer, Segment and Purpose are captured per line, so a single day can cover several tickets and customers. '+
+    'One employee on one date becomes <b>one claim</b> with several lines. Ticket, UID, Customer, Segment and Purpose are captured per line, so a single day can cover several tickets and customers. '+
     'Amber rows repeat an identical line; they are allowed and will upload, so check they are genuine. '+
-    '<b>Uploaded By</b> and <b>Branch</b> come from each engineer\'s own record, so one file can cover several branches. '+
+    '<b>Uploaded By</b> and <b>Branch</b> come from each employee\'s own record, so one file can cover several branches. '+
     'A ⚠ marks a row whose Reporting Manager is not you — the claim still uploads, but the trail records that you raised it, not that manager. '+
     'The upload date and time are stamped by the portal now, not taken from the sheet. '+
     'Bulk rows carry no bills — attach supporting documents in the claim before the approver reviews it.</div>';
@@ -5022,7 +5064,7 @@ $("bCommit").addEventListener("click",async()=>{
       " · raised on behalf of "+e.n+" · stamped "+dt(now),ts:now,amt:claimed});
     r.trail.push({code:ME,act:"Checked and recommended",remark:
       (r.uploadOnBehalf
-        ? "Uploaded by "+nm(ME)+", who is NOT this engineer's Reporting Manager ("+nm(r.uploadOnBehalf)+"). Verify before approving."
+        ? "Uploaded by "+nm(ME)+", who is NOT this employee's Reporting Manager ("+nm(r.uploadOnBehalf)+"). Verify before approving."
         : "Recommended at claimed value by the Reporting Manager who uploaded the file.")+
       " No bills attached at upload."+
       (r.dupFlag?" DUPLICATE TICKET AND DATE FLAGGED AT UPLOAD — confirm before approving.":""),ts:now,amt:claimed});
@@ -5043,7 +5085,7 @@ $("bCommit").addEventListener("click",async()=>{
 
 $("bCsv").addEventListener("click",()=>{
   if(!BATCH){ bToast("Load a file first.",false); return; }
-  const head=["Excel Row","Ticket ID","UID","Journey Date","Expense Type","Engineer ID","Branch Name","Journey From",
+  const head=["Excel Row","Ticket ID","UID","Journey Date","Expense Type","Employee ID","Branch Name","Journey From",
     "From Pincode","Journey To","To Pincode","Journey Mode","KM Travel","Day KM (all modes)","Bike Day KM (band)","Claimed Amount","Result","Warning"];
   const rows=BATCH.rows.map(r=>[r.xl,r.ticket,r.uid,r.date||r.dateRaw,r.expType,r.eng,EMP[r.eng]?EMP[r.eng].b:"",
     r.fromLoc,r.fromPin,r.toLoc,r.toPin,r.mode,r.km==null?"":r.km,r.dayKm||"",r.slabKm||"",
@@ -5067,7 +5109,7 @@ function payToast(t,ok){ const e=$("payToast"); if(!e) return;
 function paymentSheet(){
   const due=(MEM||[]).filter(r=>r.status===ST.APP||r.status===ST.HOLD);
   const head=["Voucher No","UTR / Payment Reference","Payment Date (DD-MM-YYYY)","Remark",
-              "Claim No","Emp ID","Engineer","Branch","Payable Amount","Current Status"];
+              "Claim No","Emp ID","Employee","Branch","Payable Amount","Current Status"];
   const rows=due.map(r=>[r.voucher||"",( r.pay&&r.pay.ref)||"",dd(new Date().toISOString().slice(0,10)),"",
                          r.no||"",r.by||"",r.name||"",r.branch||"",Number(r.payable)||0,r.status]);
   if(!rows.length){
@@ -5098,9 +5140,9 @@ async function parsePayments(grid,fileName){
     payToast("That file does not match the payment sheet. Column A must be Voucher No.",false); return; }
   const live=await loadAll(0);
   /* A voucher number can belong to more than one claim — the old random numbering let two
-     engineers draw the same one. So every voucher maps to all its claims, and the Emp ID
+     employees draw the same one. So every voucher maps to all its claims, and the Emp ID
      column decides between them. A plain map here kept only the last claim seen, which
-     meant one engineer's UTR could be posted against the other's claim. */
+     meant one employee's UTR could be posted against the other's claim. */
   const byVoucher={};
   live.forEach(r=>{ if(r.voucher){ const k=String(r.voucher).trim().toUpperCase();
     (byVoucher[k]=byVoucher[k]||[]).push(r); } });
@@ -5166,7 +5208,7 @@ function renderPayments(){
   $("payBad").textContent=rows.length-ok.length;
   $("payVal").textContent=money(ok.reduce((s,r)=>s+(r.payable||0),0));
   $("payRows").innerHTML='<table class="itab"><tr><th>Row</th><th>Voucher No</th><th>Emp ID</th><th>Claim No</th>'+
-    '<th>Engineer</th><th>Branch</th><th>Payable</th><th>UTR</th><th>Payment date</th><th>Result</th></tr>'+
+    '<th>Employee</th><th>Branch</th><th>Payable</th><th>UTR</th><th>Payment date</th><th>Result</th></tr>'+
     rows.map(r=>'<tr'+(r.err.length?' style="background:var(--red-lt)"':'')+'>'+
       '<td>'+r.xl+'</td><td>'+esc(r.voucher||"—")+'</td><td>'+esc((r.claim&&r.claim.by)||r.emp||"—")+'</td><td>'+esc(r.no||"—")+'</td>'+
       '<td>'+esc(r.eng||"—")+'</td><td>'+esc(r.branch||"—")+'</td>'+
@@ -5210,7 +5252,7 @@ $("payCommit")&&$("payCommit").addEventListener("click",async()=>{
 
 
 /* ================= EXPENSE ANALYSIS (HO ADMIN) =================
-   Branch, engineer, call type and visit type, drawn from the claims already loaded.
+   Branch, employee, call type and visit type, drawn from the claims already loaded.
    Every chart is inline SVG: the page pulls in no chart library, so nothing here can
    fail because a CDN is unreachable from the office network. */
 const AN_PAL=["#2f72b8","#12a768","#d98a17","#6f52c4","#e05c5c","#0f9bb0","#8a6d3b","#5d7c93",
@@ -5369,7 +5411,7 @@ async function renderAnalysis(){
     const cd=dkey(r.claimDate||r.perFrom)||"";
     bump(byBranch,r.branch,v,{km:km,lines:items.length,eng:r.by,d:cd});
     bump(byEng,(r.name||r.by)+"\u0001"+r.by,v,{km:km,lines:items.length,br:r.branch,d:cd});
-    /* the level beneath each row: a branch's engineers, an engineer's days */
+    /* the level beneath each row: a branch's employees, an employee's days */
     const ek=(r.name||r.by)+"\u0001"+r.by, bk=r.branch||"Not recorded";
     bump(BE[bk]=BE[bk]||{},ek,v,{km:km,lines:items.length,eng:r.by,d:cd});
     bump(ED[ek]=ED[ek]||{},cd||"No date",v,{km:km,lines:items.length,br:r.branch,d:cd});
@@ -5409,7 +5451,7 @@ async function renderAnalysis(){
       '<div class="s">'+(totVal>0?Math.round(paid/totVal*100):0)+'% of the period</div></div>'+
     '<div class="anCard"><h4>Still to pay</h4><div class="v">'+money(pend)+'</div>'+
       '<div class="s">'+rows.filter(r=>r.status!==ST.PAID&&r.status!==ST.CLOSED).length+' claims open</div></div>'+
-    '<div class="anCard"><h4>Engineers claiming</h4><div class="v">'+engCount+'</div>'+
+    '<div class="anCard"><h4>Employees claiming</h4><div class="v">'+engCount+'</div>'+
       '<div class="s">across '+B.length+' branch(es)</div></div>'+
     '<div class="anCard"><h4>Average claim</h4><div class="v">'+money(Math.round(totVal/rows.length))+'</div>'+
       '<div class="s">per claim submitted</div></div>'+
@@ -5452,7 +5494,7 @@ async function renderAnalysis(){
   const dates=x=>'<td>'+(x.d0?dd(x.d0):"—")+'</td><td>'+(x.d1?dd(x.d1):"—")+'</td>';
   h+='<div class="anPanel"><h5>Branch wise<span>'+B.length+' branch(es)'+
       (first?' · claims '+dd(first)+' to '+dd(last):"")+xBtns("anTblBranch")+'</span></h5><div class="in mgScroll">'+
-    anTable([["Branch"],["Expense",1],["Share"],["From date"],["To date"],["Claims",1],["Engineers",1],["KM",1],["Avg / claim",1]],
+    anTable([["Branch"],["Expense",1],["Share"],["From date"],["To date"],["Claims",1],["Employees",1],["KM",1],["Avg / claim",1]],
       B.map((x,bi)=>{
         const pid="anB"+bi, kids=BE[x.k]||{};
         const kk=Object.keys(kids).sort((a,b)=>kids[b].v-kids[a].v);
@@ -5473,9 +5515,9 @@ async function renderAnalysis(){
       '<td class="n">'+Math.round(totKm).toLocaleString("en-IN")+
       '</td><td class="n">'+money(Math.round(totVal/rows.length))+'</td></tr>').replace('<table class="anTbl">','<table class="anTbl" id="anTblBranch">')+'</div></div>';
 
-  /* Engineer wise: every engineer now, since the box scrolls; each opens to their days */
-  h+='<div class="anPanel"><h5>Engineer wise<span>'+E.length+' engineer(s)'+xBtns("anTblEng")+'</span></h5><div class="in mgScroll">'+
-    anTable([["Engineer"],["Expense",1],["Share"],["Branch"],["From date"],["To date"],["Claims",1],["KM",1],["Avg / claim",1]],
+  /* Employee wise: every employee now, since the box scrolls; each opens to their days */
+  h+='<div class="anPanel"><h5>Employee wise<span>'+E.length+' employee(s)'+xBtns("anTblEng")+'</span></h5><div class="in mgScroll">'+
+    anTable([["Employee"],["Expense",1],["Share"],["Branch"],["From date"],["To date"],["Claims",1],["KM",1],["Avg / claim",1]],
       E.map((x,ei)=>{
         const nm_=x.k.split("\u0001")[0], code=x.k.split("\u0001")[1]||"", pid="anE"+ei;
         const days=ED[x.k]||{};
@@ -5499,7 +5541,7 @@ async function renderAnalysis(){
       '<td class="n">'+money(Math.round(totVal/rows.length))+'</td></tr>').replace('<table class="anTbl">','<table class="anTbl" id="anTblEng">')+'</div></div>';
 
   h+='<div class="anPanel"><h5>Call type · purpose of travel<span>'+C.length+' of '+PURPOSES.length+' categories</span></h5><div class="in mgScroll">'+
-    anTable([["Call type"],["Expense",1],["Share"],["From date"],["To date"],["Lines",1],["Engineers",1],["Branches",1],["KM",1]],
+    anTable([["Call type"],["Expense",1],["Share"],["From date"],["To date"],["Lines",1],["Employees",1],["Branches",1],["KM",1]],
       C.slice(0,30).map(x=>'<tr>'+anBarRow(x.k,x.v,maxC,
         '<td>'+(x.d0?dd(x.d0):"—")+'</td><td>'+(x.d1?dd(x.d1):"—")+'</td>'+
         '<td class="n">'+x.lines+'</td><td class="n">'+Object.keys(x.eng).length+'</td>'+
@@ -5597,16 +5639,16 @@ function anExport(){
   ],[28,40]));
   const period=(D.first?dd(D.first)+" to "+dd(D.last):"no dated claims");
   sheets.push(detailSheet("Branch wise",
-    ["Branch","Expense","From date","To date","Claims","Engineers","KM","Avg per claim"],
+    ["Branch","Expense","From date","To date","Claims","Employees","KM","Avg per claim"],
     D.B.map(x=>[x.k,r2(x.v),x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",x.n,Object.keys(x.eng).length,x.km,
                 Math.round(x.v/x.n)]),[24,16,14,14,10,12,12,14]));
-  sheets.push(detailSheet("Engineer wise",
-    ["Engineer","Code","Branch","Expense","From date","To date","Claims","KM","Avg per claim"],
+  sheets.push(detailSheet("Employee wise",
+    ["Employee","Code","Branch","Expense","From date","To date","Claims","KM","Avg per claim"],
     D.E.map(x=>{const n=x.k.split("\u0001");
       return [n[0],n[1]||"",Object.keys(x.br).join(", "),r2(x.v),x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",
               x.n,x.km,Math.round(x.v/x.n)];}),[26,12,20,16,14,14,10,12,14]));
   sheets.push(detailSheet("Call type",
-    ["Call type","Expense","From date","To date","Lines","Engineers","Branches","KM"],
+    ["Call type","Expense","From date","To date","Lines","Employees","Branches","KM"],
     D.C.map(x=>[x.k,r2(x.v),x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",x.lines,Object.keys(x.eng).length,
                 Object.keys(x.br).length,x.km]),[34,16,14,14,10,12,12,12]));
   sheets.push(detailSheet("Visit type",["Visit type","Expense","Lines"],
@@ -5666,7 +5708,7 @@ function anExport(){
       [24,90]));
   }
   sheets.push(detailSheet("Claim list",
-    ["Claim No","Voucher No","Date","Engineer","Code","Branch","Zone","Purpose","Lines","KM",
+    ["Claim No","Voucher No","Date","Employee","Code","Branch","Zone","Purpose","Lines","KM",
      "Claimed","Approved","Payable","Status","Payment","UTR"],
     D.rows.map(r=>{
       const items=Array.isArray(r.items)?r.items:[];
@@ -5690,11 +5732,11 @@ $("anExport")&&$("anExport").addEventListener("click",anExport);
 
 
 /* ================= MANAGEMENT REPORT (HO ADMIN ONLY) =================
-   Week, zone, branch and engineer, each measured the same way so the four views can be
+   Week, zone, branch and employee, each measured the same way so the four views can be
    read against one another.
 
    A "call" is a distinct ticket, falling back to the UID where the ticket is blank or a
-   placeholder of zeros. Engineers enter "00000" when they have no case number; counting
+   placeholder of zeros. Employees enter "00000" when they have no case number; counting
    those as one ticket would collapse dozens of visits into a single call, so a
    placeholder with no UID counts as a call of its own and is reported separately.
    Trips follow the CRM summary sheet: Bike and Own Vehicle are bike trips, Bus, Train,
@@ -5771,7 +5813,7 @@ function mgWeek(iso){
           label:"Week "+n+" ("+pad(first)+"–"+pad(last)+" "+mon+")"};
 }
 function mgBlank(){ return {v:0,claims:{},calls:{},ph:0,km:0,bikeLo:0,bikeHi:0,own:0,pub:0,other:0,days:{},tdays:{},eng:{},lines:0,d0:"",d1:""}; }
-/* band: "hi" when that engineer's Bike kilometres for the day pass the slab limit,
+/* band: "hi" when that employee's Bike kilometres for the day pass the slab limit,
    the same test that sets the ₹4 / ₹3 rate, so the two always agree. */
 function mgAdd(g,r,it,share,callKey,isPh,dayKey,d,band){
   g.v+=share; g.claims[r.id]=1; g.calls[callKey]=1; if(isPh) g.ph++;
@@ -5959,7 +6001,7 @@ async function renderMgmt(){
   }
 
   const W={}, Z={}, B={}, E={}, T=mgBlank(); const wkLabel={};
-  /* the step-down: month > week > zone > branch > engineer, every node its own subtotal */
+  /* the step-down: month > week > zone > branch > employee, every node its own subtotal */
   const TREE={}, NODE={};
   const node=(path)=>NODE[path]||(NODE[path]=mgBlank());
   let noLines=0;
@@ -6027,7 +6069,7 @@ async function renderMgmt(){
 
   const card=(t,v,sub)=>'<div class="anCard"><h4>'+t+'</h4><div class="v">'+v+'</div><div class="s">'+sub+'</div></div>';
   /* Twelve cards in two even rows of six. The top row is money and coverage — what was
-     spent, across how many branches and engineers, on how many calls; the bottom row is
+     spent, across how many branches and employees, on how many calls; the bottom row is
      travel — distance, how it was travelled, and how far each call and day took. */
   const zoneCount=new Set(brs.map(b=>{ const r=rows.find(x=>(x.branch||"Not recorded")===b.label);
     return r?(r.zone||"Not recorded"):""; })).size;
@@ -6035,17 +6077,17 @@ async function renderMgmt(){
     '<div class="anGrid mgK">'+
     card("Total expense",money(Math.round(tot.v)),tot.claims.toLocaleString("en-IN")+" claims · "+tot.lines.toLocaleString("en-IN")+" lines")+
     card("Branches",brs.length,"across "+zoneCount+" zone"+(zoneCount===1?"":"s"))+
-    card("Engineers",tot.eng,tot.d0?dd(tot.d0)+" → "+dd(tot.d1):"")+
+    card("Employees",tot.eng,tot.d0?dd(tot.d0)+" → "+dd(tot.d1):"")+
     card("No of calls",tot.calls.toLocaleString("en-IN"),tot.ph?tot.ph+" line(s) with no ticket or UID":"distinct ticket / UID")+
     card("Avg claim per ticket",money(tot.perTicket),"expense ÷ calls")+
-    card("Avg claim per day",money(tot.perDay),tot.days.toLocaleString("en-IN")+" engineer-days")+
+    card("Avg claim per day",money(tot.perDay),tot.days.toLocaleString("en-IN")+" employee-days")+
     card("KM travel",Math.round(tot.km).toLocaleString("en-IN")+" KM",tot.km?money(Math.round(tot.v/tot.km))+" per KM":"—")+
     card("Bike trips",tot.bike.toLocaleString("en-IN"),
          tot.bikeLo.toLocaleString("en-IN")+" within "+BIKE_SLAB.limit+" KM/day · "+tot.bikeHi.toLocaleString("en-IN")+" above")+
     card("Own Vehicle trips",tot.own.toLocaleString("en-IN"),"flat ₹"+(typeof OWN_VEHICLE_RATE!=="undefined"?OWN_VEHICLE_RATE:8)+"/KM")+
     card("Public transport trips",tot.pub.toLocaleString("en-IN"),"Bus, Train, Metro, Ferry")+
     card("Avg KM per call",tot.kmPerCall.toLocaleString("en-IN")+" KM","KM ÷ calls")+
-    card("Avg KM per day",tot.kmPerDay.toLocaleString("en-IN")+" KM","KM ÷ engineer-days")+
+    card("Avg KM per day",tot.kmPerDay.toLocaleString("en-IN")+" KM","KM ÷ employee-days")+
   '</div>';
 
   const lim=BIKE_SLAB.limit;
@@ -6085,19 +6127,19 @@ async function renderMgmt(){
     zones.map(x=>'<tr><td>'+esc(x.label)+'</td><td class="n">'+
       new Set(brs.filter(b=>rows.some(r=>r.branch===b.label&&(r.zone||"Not recorded")===x.label)).map(b=>b.label)).size+
       '</td>'+cells(x)+'</tr>').join(""),totRow('<td></td>'));
-  h+=panel("3 · Branch wise",brs.length+" branch(es)",["Branch","Engineers"],
+  h+=panel("3 · Branch wise",brs.length+" branch(es)",["Branch","Employees"],
     brs.map(x=>'<tr><td>'+esc(x.label)+'</td><td class="n">'+x.eng+'</td>'+cells(x)+'</tr>').join(""),
     totRow('<td class="n">'+tot.eng+'</td>'),"mgScroll");
-  h+=panel("4 · Engineer wise",engs.length+" engineer(s)",["Engineer","Branch"],
+  h+=panel("4 · Employee wise",engs.length+" employee(s)",["Employee","Branch"],
     engs.map(x=>'<tr><td>'+esc(x.label)+' <span style="color:var(--muted)">· '+esc(x.code)+'</span></td>'+
       '<td>'+esc(x.branch)+'</td>'+cells(x,true)+'</tr>').join(""),totRow('<td></td>',true),"mgScroll",true);
 
   h+='<div class="refnote"><b>How the figures are counted.</b> Calls are distinct ticket numbers; where the ticket '+
      'is blank or a run of zeros the UID is used instead, and where both are missing each line counts as one call. '+
      (tot.ph?tot.ph+' line(s) in this selection had neither, so the call count is an upper bound. ':'')+
-     'Bike trips are split by the engineer\'s own Bike kilometres for that day — up to '+BIKE_SLAB.limit+' KM or above, the same test that sets the ₹4 / ₹3 rate. Own Vehicle is counted on its own. Public transport is Bus, Train, Metro and Ferry. '+
+     'Bike trips are split by the employee\'s own Bike kilometres for that day — up to '+BIKE_SLAB.limit+' KM or above, the same test that sets the ₹4 / ₹3 rate. Own Vehicle is counted on its own. Public transport is Bus, Train, Metro and Ferry. '+
      'Click any column heading to sort; click again to reverse. '+
-     'Average per ticket is expense divided by calls; average per day is expense divided by engineer-days worked. '+
+     'Average per ticket is expense divided by calls; average per day is expense divided by employee-days worked. '+
      (noLines?noLines+' claim(s) carried no line detail and are left out of the counts. ':'')+'</div>';
   $("mgBody").innerHTML=h;
   mgMakeSortable();
@@ -6114,16 +6156,16 @@ function mgExport(){
   const vals=x=>[Math.round(x.v),x.claims,x.calls,Math.round(x.km),x.bikeLo,x.bikeHi,x.bike,x.own,x.pub,
     x.perTicket,x.perDay,x.kmPerCall,x.kmPerDay,x.d0?dd(x.d0):"",x.d1?dd(x.d1):""];
   const W=[16,10,12,12,20,20,14,16,18,18,16,14,14,14,14];
-  /* the engineer sheet alone carries Days Travel, between Expense and Claims */
+  /* the employee sheet alone carries Days Travel, between Expense and Claims */
   const withDays=(a,v)=>a.slice(0,1).concat([v],a.slice(1));
   /* The Summary is a step-down report: each month, then its weeks, then the zones within
-     each week, the branches within each zone and the engineers within each branch. Every
+     each week, the branches within each zone and the employees within each branch. Every
      level carries its own subtotal, and each level writes its name in its own column, so
      the eye steps down and to the right exactly as the business reads it. Counts such as
-     calls and engineer-days are worked out afresh at every level rather than summed,
+     calls and employee-days are worked out afresh at every level rather than summed,
      because a ticket worked in two branches is still one call for the zone. */
   const C=(v,st)=>({v:v,s:st});
-  const LEAD=["Month","Week","Zone","Branch","Engineer","Emp ID"];
+  const LEAD=["Month","Week","Zone","Branch","Employee","Emp ID"];
   const NCOL=LEAD.length+head.length;
   const blank=n=>Array.from({length:n},()=>C("",0));
   const bar=(t,st)=>[C(t,st)].concat(Array.from({length:NCOL-1},()=>C("",st)));
@@ -6163,18 +6205,18 @@ function mgExport(){
   S.push(blank(NCOL));
   S.push([C("How to read this sheet",2)].concat(blank(NCOL-1)));
   ["Each month is followed by its weeks: Week 1 is the 1st to the 7th, Week 2 the 8th to the 14th, Week 3 the 15th to the 21st, Week 4 the 22nd to the 28th, and Week 5 the days after.",
-   "Within each week come its zones, then the branches within each zone, then the engineers within each branch, highest spend first. Every coloured row is the subtotal of the rows beneath it.",
-   "Calls are distinct ticket numbers; where the ticket is blank or zeros the UID is used, and where both are missing each line counts once. Calls and engineer-days are counted at each level, so a lower level can repeat a ticket the level above counts once.",
-   "Bike trips are split by the engineer's own Bike kilometres for that day: up to "+lim+" KM, or above "+lim+" KM — the same test that sets the ₹4 or ₹3 rate. Own Vehicle is counted separately because it is paid at its own flat rate.",
-   "Average KM per call is KM travelled divided by calls; average KM per day is KM travelled divided by engineer-days worked.",
-   "The Week, Zone, Branch and Engineer sheets carry a sort-and-filter arrow on every column."
+   "Within each week come its zones, then the branches within each zone, then the employees within each branch, highest spend first. Every coloured row is the subtotal of the rows beneath it.",
+   "Calls are distinct ticket numbers; where the ticket is blank or zeros the UID is used, and where both are missing each line counts once. Calls and employee-days are counted at each level, so a lower level can repeat a ticket the level above counts once.",
+   "Bike trips are split by the employee's own Bike kilometres for that day: up to "+lim+" KM, or above "+lim+" KM — the same test that sets the ₹4 or ₹3 rate. Own Vehicle is counted separately because it is paid at its own flat rate.",
+   "Average KM per call is KM travelled divided by calls; average KM per day is KM travelled divided by employee-days worked.",
+   "The Week, Zone, Branch and Employee sheets carry a sort-and-filter arrow on every column."
   ].forEach(t=>S.push([C(t,0)].concat(blank(NCOL-1))));
   const sheets=[
     {name:"Summary", rows:S, widths:[24,24,14,18,26,10].concat(W)},
     Object.assign(detailSheet("Week wise",["Week"].concat(head),D.weeks.map(x=>[x.label].concat(vals(x))).concat([["Total"].concat(vals(D.tot))]),[36].concat(W)),{filter:"noTotal"}),
     Object.assign(detailSheet("Zone wise",["Zone"].concat(head),D.zones.map(x=>[x.label].concat(vals(x))).concat([["Total"].concat(vals(D.tot))]),[18].concat(W)),{filter:"noTotal"}),
-    Object.assign(detailSheet("Branch wise",["Branch","Engineers"].concat(head),D.brs.map(x=>[x.label,x.eng].concat(vals(x))).concat([["Total",D.tot.eng].concat(vals(D.tot))]),[20,10].concat(W)),{filter:"noTotal"}),
-    Object.assign(detailSheet("Engineer wise",["Engineer","Code","Branch"].concat(withDays(head,"Days Travel")),
+    Object.assign(detailSheet("Branch wise",["Branch","Employees"].concat(head),D.brs.map(x=>[x.label,x.eng].concat(vals(x))).concat([["Total",D.tot.eng].concat(vals(D.tot))]),[20,10].concat(W)),{filter:"noTotal"}),
+    Object.assign(detailSheet("Employee wise",["Employee","Code","Branch"].concat(withDays(head,"Days Travel")),
       D.engs.map(x=>[x.label,x.code,x.branch].concat(withDays(vals(x),x.tdays))).concat([["Total","",""].concat(withDays(vals(D.tot),D.tot.tdays))]),
       [26,12,18].concat(withDays(W,12))),{filter:"noTotal"})
   ];
@@ -6188,7 +6230,7 @@ $("mgRefresh")&&$("mgRefresh").addEventListener("click",()=>{ MEM_AT=0; renderMg
 $("mgExport")&&$("mgExport").addEventListener("click",mgExport);
 
 /* ================= REFRESH ================= */
-/* HO Admin list, folded Branch > Engineer > Claim like the Team Report. The claim cards
+/* HO Admin list, folded Branch > Employee > Claim like the Team Report. The claim cards
    inside are the ordinary ones, so approving and paying work exactly as before.
    Which groups are open is remembered across a refresh: every approval or payment
    redraws the list, and having it snap shut after each action would make a payment
@@ -6219,7 +6261,7 @@ function sharedNumbers(){
   return Object.keys(g).filter(k=>g[k].length>1).map(k=>({no:k,claims:g[k]}));
 }
 /* Gives every claim in a shared group except one its own number, built the new way from
-   its engineer and date. The claim that keeps the old number is a paid one where there is
+   its employee and date. The claim that keeps the old number is a paid one where there is
    one, since its UTR is already recorded against it; otherwise the earliest submitted.
    Paid and closed claims are never renumbered. The old number is kept in the trail. */
 async function fixSharedNumbers(){
@@ -6245,7 +6287,7 @@ async function fixSharedNumbers(){
       const n=claimNumbers(r.by,r.branch,dkey(r.claimDate||r.perFrom));
       const old=r.no;
       r.no=n.no; r.voucher=n.voucher;
-      r.trail.push({code:ME,act:"Renumbered",remark:"Claim number was shared with another engineer's claim. "+
+      r.trail.push({code:ME,act:"Renumbered",remark:"Claim number was shared with another employee's claim. "+
         old+" → "+n.no+" (voucher "+n.voucher+")",ts:new Date().toISOString(),amt:null});
       await syncToCloud(r); done++;
     }catch(e){ failed.push(c.no); }
@@ -6258,7 +6300,7 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
   const shared=sharedNumbers();
   const warn = shared.length
     ? '<div class="msg no on" style="display:block;margin-bottom:8px"><b>'+shared.length+' claim number'+(shared.length===1?" is":"s are")+
-        ' shared by more than one claim.</b> The old numbering drew four random digits, so two engineers could get the same number. '+
+        ' shared by more than one claim.</b> The old numbering drew four random digits, so two employees could get the same number. '+
         'Payment uploads now match on Voucher No and Emp ID together, so a shared voucher cannot be paid to the wrong person. '+
         shared.slice(0,5).map(g=>esc(g.no)+" ("+g.claims.map(c=>esc(c.by)).join(", ")+")").join(" · ")+
         (shared.length>5?" and "+(shared.length-5)+" more":"")+
@@ -6303,7 +6345,7 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
     h+='<div class="hbar hbar-br" onclick="hoToggle(\''+bid+'\',this)">'+
         '<span class="tog">'+(bo?"\u2212":"+")+'</span>'+gbx(all,bid)+
         '<div><div class="hTtl">'+esc(b.replace(/^[A-Z]{2}_/,""))+pill(act(all))+'</div>'+
-          '<div class="hSub">'+esc(b)+' · '+Object.keys(engs).length+' engineer(s) · '+all.length+' claim(s)</div></div>'+
+          '<div class="hSub">'+esc(b)+' · '+Object.keys(engs).length+' employee(s) · '+all.length+' claim(s)</div></div>'+
         '<div class="hAmt">'+money(sumV(all))+'</div></div>'+
       '<div class="hkids" id="'+bid+'" style="display:'+(bo?"":"none")+'">';
     Object.keys(engs).sort((x,y)=>sumV(engs[y])-sumV(engs[x])||x.localeCompare(y)).forEach(e=>{
@@ -6560,7 +6602,7 @@ async function initializeApp() {
       for (const [k,v] of DESIG_RANK) if (d.includes(k)) return v;
       return 0;
     };
-    /* The nearest real supervisor, not the most senior one: someone in the engineer's
+    /* The nearest real supervisor, not the most senior one: someone in the employee's
        own branch first, then a regional manager in the same zone, and only then
        HO Admin. Picking the highest rank would send routine claims to the Final
        Approving Authority, which is worse than the gap it patches. */
