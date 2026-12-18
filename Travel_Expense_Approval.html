@@ -744,6 +744,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
               <button type="button" class="btn btn-go" id="xlPay">Download Payment File</button>
               <button type="button" class="btn" id="xlCrm">Download CRM Format</button>
               <button type="button" class="btn btn-rec" id="xlTat">Download TAT Report</button>
+              <button type="button" class="btn btn-main" id="xlLines">Download Line Item Report</button>
               <button type="button" class="btn" id="hReset">Reset filters</button>
             </div>
           </div>
@@ -3262,6 +3263,7 @@ function wireExportButtons(){
   bind("xlTat",     ()=>runExport(exportTat,    "TAT report",     false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
   if($("foodFrom")&&!$("foodFrom").value){ const d=foodDefaultRange(); $("foodFrom").value=d[0]; $("foodTo").value=d[1]; }
   bind("xlFood", exportFoodReport);
+  bind("xlLines",   ()=>runExport(exportLineItems,"line item report",false, ()=>hoFilter(MEM||[]), "the HO Admin filters", "All"));
   bind("mineXlPay", ()=>runExport(exportPayment,"Payment file",   true,  scopeMine, "your own claims", ME));
   bind("mineXlCrm", ()=>runExport(exportCrm,    "CRM format file",false, scopeMine, "your own claims", ME));
   bind("chkXlPay",  ()=>runExport(exportPayment,"Payment file",   true,  scopeCheck,   "the claims you check", "Check_"+ME));
@@ -4197,6 +4199,84 @@ function lineRef(r,it,field){
   const items=Array.isArray(r.items)?r.items:[];
   const legacy=items.every(x=>!String(x.ticket||"").trim()&&!String(x.uid||"").trim());
   return legacy ? (r[field]||"") : (it[field]||"");
+}
+/* ================= LINE ITEM REPORT (HO ADMIN) =================
+   One row per expense line, in the 21-column layout HO Admin works from (the bulk-upload
+   columns plus three worked out). It covers exactly the claims the HO Admin filters show.
+
+   Day Bike KM is the engineer's total Bike kilometres on that date, taken from every live
+   claim so that narrowing a filter never changes a day's rate; Rate Applied follows the
+   same rule the portal charges by (up to the day limit ₹4, above it ₹3 on the whole day;
+   Own Vehicle at its flat rate). Approved Amount is what the approvers allowed on that
+   line, left blank while the claim is still awaiting approval. */
+function exportLineItems(list){
+  const head=["Ticket ID / Case ID *","UID","Customer Name *","Customer Segment *","Purpose Of Travel *",
+    "Journey Date *","Expense Type *","Journey From Location *","Journey From Pincode *","Journey To Location *",
+    "Journey To Pincode *","Journey Mode *","KM Travel *","Claimed Amount (INR) *","Engineer ID *",
+    "Engineer Name","Branch Name","Region","Day Bike KM (auto)","Rate Applied (auto)","Approved Amount",
+    "Claim No","Claim Status"];
+  const live=r=>r.status!==ST.DRAFT&&!isRejected(r.status);
+  const bikeDay={};
+  (MEM||[]).filter(live).forEach(r=>(Array.isArray(r.items)?r.items:[]).forEach(it=>{
+    /* every Bike leg the engineer claimed that day, as the portal counts it when pricing */
+    if(it.cat!=="Travel"||it.mode!=="Bike") return;
+    const d=dkey(it.date||r.claimDate||r.perFrom); if(!d) return;
+    const k=cleanCode(r.by)+"|"+d; bikeDay[k]=(bikeDay[k]||0)+(Number(it.km)||0);
+  }));
+  const num=v=>{ const t=String(v==null?"":v).trim(); return /^\d{1,9}(\.\d+)?$/.test(t)&&!/^0\d/.test(t)?Number(t):t; };
+  const recs=[], noLines=[];
+  list.forEach(r=>{
+    const items=Array.isArray(r.items)?r.items:[];
+    if(!items.length){ noLines.push(r.no||r.id); return; }
+    const by=cleanCode(r.by), emp=EMP[by]||{};
+    items.forEach((it,li)=>{
+      const d=dkey(it.date||r.claimDate||r.perFrom)||"";
+      const travel=it.cat==="Travel", bike=travel&&it.mode==="Bike", own=travel&&it.mode==="Own Vehicle";
+      const dayKm=bike?(bikeDay[by+"|"+d]||Number(it.km)||0):"";
+      const rate=bike?(dayKm>BIKE_SLAB.limit?BIKE_SLAB.high:BIKE_SLAB.low):(own?OWN_VEHICLE_RATE:"");
+      const ap=linePayable(r,it);
+      recs.push({branch:r.branch||emp.b||"", eng:r.name||emp.n||by, d:d, no:r.no||"", li:li, row:[
+        {v:String(lineRef(r,it,"ticket")||""),s:4}, {v:String(lineRef(r,it,"uid")||""),s:4},
+        {v:it.custName||r.custName||"",s:4}, {v:it.segment||r.segment||"",s:4},
+        {v:it.purpose||r.purpose||"",s:4},
+        d?{v:xlSerial(d),s:16}:{v:"",s:4},
+        {v:it.cat||"",s:4},
+        {v:travel?(it.jFrom||""):"",s:4}, {v:travel?num(it.jFromPin):"",s:4},
+        {v:travel?(it.jTo||""):"",s:4},   {v:travel?num(it.jToPin):"",s:4},
+        {v:it.mode||"",s:4},
+        {v:travel&&Number(it.km)?Number(it.km):"",s:11},
+        {v:r2(it.amt),s:11},
+        {v:by,s:4}, {v:r.name||emp.n||"",s:4}, {v:r.branch||emp.b||"",s:4}, {v:r.zone||emp.z||"",s:4},
+        {v:dayKm===""?"":r2(dayKm),s:11}, {v:rate,s:11},
+        {v:ap===""||ap==null?"":r2(ap),s:11},
+        {v:r.no||"",s:4}, {v:r.status||"",s:4}
+      ]});
+    });
+  });
+  if(!recs.length){
+    alert("The claims in view carry no line detail yet. Press Refresh and try again."+
+      (noLines.length?"\n\nWithout lines: "+noLines.slice(0,10).join(", "):""));
+    return;
+  }
+  recs.sort((a,b)=>a.branch.localeCompare(b.branch)||a.eng.localeCompare(b.eng)||a.d.localeCompare(b.d)||
+                   a.no.localeCompare(b.no)||a.li-b.li);
+  const rows=[head.map(h=>({v:h,s:10}))].concat(recs.map(x=>x.row));
+  const sheets=[{name:"Line Items", rows:rows,
+    widths:[17,15,26,14,20,12,11,34,11,34,11,12,9,12,11,24,15,11,12,10,12,24,30],
+    opt:{freeze:"C2", heights:{1:30}, autoFilter:"A1:W"+rows.length}}];
+  const f=hoFilterSummary();
+  const notes=[["Filters", f.length?f.join("; "):"No HO Admin filter set — every claim in view."],
+    ["Claims",list.length+" claim(s), "+recs.length+" line(s)."],
+    ["Day Bike KM","The engineer's total Bike KM on that date across all their claims, every leg claimed (drafts and rejected claims excluded). Own Vehicle KM does not count towards it."],
+    ["Rate Applied","Bike: ₹"+BIKE_SLAB.low+" per KM when the day's Bike KM is "+BIKE_SLAB.limit+" or less, ₹"+BIKE_SLAB.high+" per KM on the whole day above it. Own Vehicle: ₹"+OWN_VEHICLE_RATE+" per KM. Other modes are claimed at actual bills."],
+    ["Approved Amount","What the approvers allowed on the line. Blank while the claim is still awaiting approval; 0 where the line was rejected."],
+    ["Generated",dd(todayISO())]];
+  if(noLines.length) notes.push(["Not included",noLines.length+" claim(s) had no line detail when this file was built: "+noLines.slice(0,20).join(", ")+(noLines.length>20?" …":"")]);
+  sheets.push({name:"Notes", rows:[[{v:"Item",s:10},{v:"Detail",s:10}]].concat(notes.map(n=>[{v:n[0],s:2},{v:n[1],s:9}])),
+    widths:[18,110], opt:{freeze:false}});
+  const mon=($("hMonth")&&$("hMonth").value)||"";
+  xlsxDownload("Prostarm_Claim_Line_Items_"+(mon?MON3[+mon.slice(5,7)-1]+mon.slice(0,4)+"_":"")+todayISO()+".xlsx",sheets);
+  toast("Line item report downloaded — "+recs.length+" line(s) from "+list.length+" claim(s).",true);
 }
 function exportCrm(list){
   const skipped=[];
@@ -5446,13 +5526,15 @@ function mgWeek(iso){
   return {k:m[1]+"-"+m[2]+"|"+n, month:m[1]+"-"+m[2], monthLabel:mon,
           label:"Week "+n+" ("+pad(first)+"–"+pad(last)+" "+mon+")"};
 }
-function mgBlank(){ return {v:0,claims:{},calls:{},ph:0,km:0,bikeLo:0,bikeHi:0,own:0,pub:0,other:0,days:{},eng:{},lines:0,d0:"",d1:""}; }
+function mgBlank(){ return {v:0,claims:{},calls:{},ph:0,km:0,bikeLo:0,bikeHi:0,own:0,pub:0,other:0,days:{},tdays:{},eng:{},lines:0,d0:"",d1:""}; }
 /* band: "hi" when that engineer's Bike kilometres for the day pass the slab limit,
    the same test that sets the ₹4 / ₹3 rate, so the two always agree. */
 function mgAdd(g,r,it,share,callKey,isPh,dayKey,d,band){
   g.v+=share; g.claims[r.id]=1; g.calls[callKey]=1; if(isPh) g.ph++;
   g.days[dayKey]=1; g.eng[r.by]=1; g.lines++;
   if(it.cat==="Travel"){
+    /* Days Travel: distinct dates with at least one Travel line, whatever the mode */
+    g.tdays[dayKey]=1;
     g.km+=Number(it.km)||0;
     if(it.mode==="Bike"){ if(band==="hi") g.bikeHi++; else g.bikeLo++; }
     else if(it.mode==="Own Vehicle") g.own++;
@@ -5465,7 +5547,7 @@ function mgRow(label,g){
   const calls=Object.keys(g.calls).length, days=Object.keys(g.days).length;
   return {label:label, v:g.v, claims:Object.keys(g.claims).length, calls:calls, ph:g.ph,
     km:g.km, bikeLo:g.bikeLo, bikeHi:g.bikeHi, bike:g.bikeLo+g.bikeHi, own:g.own,
-    pub:g.pub, other:g.other, days:days, eng:Object.keys(g.eng).length, lines:g.lines,
+    pub:g.pub, other:g.other, days:days, tdays:Object.keys(g.tdays).length, eng:Object.keys(g.eng).length, lines:g.lines,
     perTicket: calls?Math.round(g.v/calls):0, perDay: days?Math.round(g.v/days):0,
     kmPerCall: calls?Math.round(g.km/calls*10)/10:0, kmPerDay: days?Math.round(g.km/days*10)/10:0,
     d0:g.d0, d1:g.d1};
@@ -5727,17 +5809,19 @@ async function renderMgmt(){
               ["Public trips",1],["Avg / ticket",1],["Avg / day",1],
               ["Avg KM / call",1],["Avg KM / day",1]];
   const n1=x=>Number(x).toLocaleString("en-IN");
-  const cells=x=>'<td class="n">'+money(Math.round(x.v))+'</td><td class="n">'+x.claims+'</td>'+
+  const cells=(x,withDays)=>'<td class="n">'+money(Math.round(x.v))+'</td>'+
+    (withDays?'<td class="n">'+x.tdays+'</td>':'')+'<td class="n">'+x.claims+'</td>'+
     '<td class="n">'+x.calls+'</td><td class="n">'+n1(Math.round(x.km))+'</td>'+
     '<td class="n">'+x.bikeLo+'</td><td class="n">'+x.bikeHi+'</td><td class="n"><b>'+x.bike+'</b></td>'+
     '<td class="n">'+x.own+'</td><td class="n">'+x.pub+'</td>'+
     '<td class="n">'+money(x.perTicket)+'</td><td class="n">'+money(x.perDay)+'</td>'+
     '<td class="n">'+n1(x.kmPerCall)+'</td><td class="n">'+n1(x.kmPerDay)+'</td>';
-  const totRow=pre=>'<tr class="anTot"><td>Total</td>'+(pre||"")+cells(tot)+'</tr>';
-  const panel=(title,sub,lead,rowsH,totH,cls)=>
+  const totRow=(pre,withDays)=>'<tr class="anTot"><td>Total</td>'+(pre||"")+cells(tot,withDays)+'</tr>';
+  const colsDays=cols.slice(0,1).concat([["Days travel",1]],cols.slice(1));
+  const panel=(title,sub,lead,rowsH,totH,cls,withDays)=>
     '<div class="anPanel"><h5>'+title+'<span>'+sub+'</span></h5><div class="in'+(cls?" "+cls:"")+'">'+
     '<table class="anTbl"><thead><tr>'+lead.map(x=>'<th>'+x+'</th>').join("")+
-    cols.map(c=>'<th class="n">'+c[0]+'</th>').join("")+'</tr></thead><tbody>'+rowsH+totH+'</tbody></table></div></div>';
+    (withDays?colsDays:cols).map(c=>'<th class="n">'+c[0]+'</th>').join("")+'</tr></thead><tbody>'+rowsH+totH+'</tbody></table></div></div>';
 
   /* Each week's bar is split into the same three positions as the cards above it, in the
      same colours, so the chart reads as the reconciliation bar drawn week by week. */
@@ -5761,7 +5845,7 @@ async function renderMgmt(){
     totRow('<td class="n">'+tot.eng+'</td>'),"mgScroll");
   h+=panel("4 · Engineer wise",engs.length+" engineer(s)",["Engineer","Branch"],
     engs.map(x=>'<tr><td>'+esc(x.label)+' <span style="color:var(--muted)">· '+esc(x.code)+'</span></td>'+
-      '<td>'+esc(x.branch)+'</td>'+cells(x)+'</tr>').join(""),totRow('<td></td>'),"mgScroll");
+      '<td>'+esc(x.branch)+'</td>'+cells(x,true)+'</tr>').join(""),totRow('<td></td>',true),"mgScroll",true);
 
   h+='<div class="refnote"><b>How the figures are counted.</b> Calls are distinct ticket numbers; where the ticket '+
      'is blank or a run of zeros the UID is used instead, and where both are missing each line counts as one call. '+
@@ -5785,6 +5869,8 @@ function mgExport(){
   const vals=x=>[Math.round(x.v),x.claims,x.calls,Math.round(x.km),x.bikeLo,x.bikeHi,x.bike,x.own,x.pub,
     x.perTicket,x.perDay,x.kmPerCall,x.kmPerDay,x.d0?dd(x.d0):"",x.d1?dd(x.d1):""];
   const W=[16,10,12,12,20,20,14,16,18,18,16,14,14,14,14];
+  /* the engineer sheet alone carries Days Travel, between Expense and Claims */
+  const withDays=(a,v)=>a.slice(0,1).concat([v],a.slice(1));
   /* The Summary is a step-down report: each month, then its weeks, then the zones within
      each week, the branches within each zone and the engineers within each branch. Every
      level carries its own subtotal, and each level writes its name in its own column, so
@@ -5843,7 +5929,9 @@ function mgExport(){
     Object.assign(detailSheet("Week wise",["Week"].concat(head),D.weeks.map(x=>[x.label].concat(vals(x))).concat([["Total"].concat(vals(D.tot))]),[36].concat(W)),{filter:"noTotal"}),
     Object.assign(detailSheet("Zone wise",["Zone"].concat(head),D.zones.map(x=>[x.label].concat(vals(x))).concat([["Total"].concat(vals(D.tot))]),[18].concat(W)),{filter:"noTotal"}),
     Object.assign(detailSheet("Branch wise",["Branch","Engineers"].concat(head),D.brs.map(x=>[x.label,x.eng].concat(vals(x))).concat([["Total",D.tot.eng].concat(vals(D.tot))]),[20,10].concat(W)),{filter:"noTotal"}),
-    Object.assign(detailSheet("Engineer wise",["Engineer","Code","Branch"].concat(head),D.engs.map(x=>[x.label,x.code,x.branch].concat(vals(x))).concat([["Total","",""].concat(vals(D.tot))]),[26,12,18].concat(W)),{filter:"noTotal"})
+    Object.assign(detailSheet("Engineer wise",["Engineer","Code","Branch"].concat(withDays(head,"Days Travel")),
+      D.engs.map(x=>[x.label,x.code,x.branch].concat(withDays(vals(x),x.tdays))).concat([["Total","",""].concat(withDays(vals(D.tot),D.tot.tdays))]),
+      [26,12,18].concat(withDays(W,12))),{filter:"noTotal"})
   ];
   xlsxDownload("Prostarm_Management_Report_"+new Date().toISOString().slice(0,10)+".xlsx",sheets);
 }
