@@ -360,6 +360,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
   border:1px solid #a8ddc4;border-radius:6px;padding:9px 12px;margin-bottom:10px;font-weight:700;color:#0a6b42}
 .bulk.on{display:flex}
 .bulk .sp{margin-left:auto;display:flex;gap:6px}
+.gbx{width:15px;height:15px;accent-color:var(--green);margin:0 2px 0 0;cursor:pointer;flex:none}
 .itab{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:11px;background:#fff}
 .itab th{background:#e7f1f7;color:var(--navy);font-size:9px;text-transform:uppercase;letter-spacing:.4px;
   padding:5px 6px;text-align:left;border:1px solid var(--line)}
@@ -788,6 +789,14 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
           </div>
           <div id="payRows" style="margin-top:10px"></div>
         </div>
+        <div class="bulk" id="hoBulkbar">
+          <span><b id="hoBulkCount">0</b> of <b id="hoBulkAll">0</b> claim(s) awaiting HO approval selected · <b id="hoBulkVal">₹0</b></span>
+          <div class="sp">
+            <button type="button" class="btn" onclick="selectAll(true,'ho')">Select all</button>
+            <button type="button" class="btn" onclick="selectAll(false,'ho')">Clear</button>
+            <button type="button" class="btn btn-go" onclick="bulkApprove('ho')">Approve selected for payment</button>
+          </div>
+        </div>
         <div id="hoList"></div>
       </div></div>
   </div>
@@ -837,9 +846,12 @@ async function postJSON(url, body, timeoutMs = 60000) {
   catch (e) { throw new Error("Server response was not valid JSON — " + text.slice(0, 300)); }
 }
 
-async function api(action, data) {
+/* A Power Automate HTTP flow can take up to 120 s before it gives up, so the two big reads
+   (employee master and claim list) wait that long; every other call keeps the 60 s limit. */
+const SLOW_MS = 120000;
+async function api(action, data, timeoutMs) {
   if (!API_URL || /PASTE_/.test(API_URL)) throw new Error("The flow URL is not set. Edit app-config.js.");
-  const res = await postJSON(API_URL, Object.assign({ action: action }, data || {}));
+  const res = await postJSON(API_URL, Object.assign({ action: action }, data || {}), timeoutMs || 60000);
   if (res && res.ok === false) throw new Error(res.error || "The server rejected the request.");
   return res && res.data !== undefined ? res.data : res;
 }
@@ -873,7 +885,7 @@ function packClaim(r) {
   return out;
 }
 
-const fetchClaimsFromCloud = empCode => api("list", { empCode: empCode, role: myRole() });
+const fetchClaimsFromCloud = empCode => api("list", { empCode: empCode, role: myRole() }, SLOW_MS);
 const fetchClaimFromCloud  = id => api("get", { claimId: id, empCode: ME });
 const saveClaimToCloud     = claim => api("save", { claim: packClaim(claim) });   /* add and update are one call */
 const deleteClaimFromCloud = id => api("delete", { claimId: id, empCode: ME });
@@ -1091,6 +1103,63 @@ async function ecSessionGet(key) {
     req.onerror = () => reject(req.error);
   });
 }
+async function ecSessionSet(key, value) {
+  const db = await ecIdbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(EC_STORE_SESSION, "readwrite");
+    tx.objectStore(EC_STORE_SESSION).put(value, key);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* ---------- Employee master: cached so a slow server does not block sign-in ----------
+   The last master received is kept in this browser (codes, names, branches, designations,
+   managers; no passwords). With a cached copy that includes the signed-in user, the app
+   opens at once from it and fetches a fresh copy in the background; if the fresh copy
+   differs, a note asks for a reload so the latest approval routes are used. Without a
+   usable cache the page waits for the server, retrying once. */
+const MASTER_KEY = "empMaster";
+const rowCode = row => {
+  const k = Object.keys(row || {}).find(x => /^(empcode|title)$/i.test(x));
+  return k ? String(row[k]).trim().toUpperCase() : "";
+};
+function loadingNote(html){ const el=document.getElementById("loading"); if(el) el.innerHTML=html; }
+async function fetchMaster(code){
+  const raw = await api("bootstrap", { empCode: code }, SLOW_MS);   /* TE_Users list, no passwords */
+  const rows = raw && raw.value ? raw.value : raw;
+  if (!Array.isArray(rows) || !rows.length) throw new Error("Empty config data from server.");
+  try { await ecSessionSet(MASTER_KEY, { at: Date.now(), rows: rows }); } catch(e) {}
+  return rows;
+}
+async function loadMaster(code){
+  let cached = null;
+  try { cached = await ecSessionGet(MASTER_KEY); } catch(e) {}
+  if (cached && Array.isArray(cached.rows) && cached.rows.some(r => rowCode(r) === code)) {
+    const sig = JSON.stringify(cached.rows);
+    fetchMaster(code).then(rows => {
+      if (JSON.stringify(rows) !== sig) {
+        const el = document.getElementById("toast");
+        if (el) { el.className = "msg ok on"; el.innerHTML = "The employee master has changed since this page opened. "+
+          '<a href="#" onclick="location.reload();return false">Reload the page</a> to use the latest approval routes.'; }
+      }
+    }).catch(e => console.warn("Background refresh of the employee master failed:", e.message));
+    return cached.rows;
+  }
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    const s = Math.round((Date.now() - t0) / 1000);
+    if (s >= 8) loadingNote("Loading employee data… the server is slow to answer (" + s + "s). Please wait.");
+  }, 1000);
+  try {
+    try { return await fetchMaster(code); }
+    catch (e1) {
+      console.warn("Employee master, first try failed:", e1.message);
+      return await fetchMaster(code);                 /* one automatic retry */
+    }
+  } finally { clearInterval(tick); }
+}
+
 async function ecSessionRemove(key) {
   const db = await ecIdbOpen();
   return new Promise((resolve, reject) => {
@@ -1110,6 +1179,11 @@ const cleanCode = (c) => { const s = String(c || "").trim().toUpperCase(); retur
 /* A stage amount is only real once it is greater than zero. Power Automate sends
    back 0 or "" for stages that have not happened, and 0 is not null, so these
    have to be folded to null or the claim shows as ₹0 before any approval. */
+function keepAmt(v){
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return isNaN(n) || n < 0 ? null : n;
+}
 function stageAmt(v){
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
@@ -1150,8 +1224,9 @@ function rowToClaim(r) {
     claimDate: c.claimDate || r.ClaimDate,
     claimed: Number(c.claimed) || 0,
     recommended: stageAmt(c.recommended),
-    approved: stageAmt(c.approved),
-    payable: stageAmt(c.payable),
+    /* an approval at ₹0 is a real figure: keep the 0 instead of reading it as "not set" */
+    approved: keepAmt(c.approved),
+    payable: keepAmt(c.payable),
     status: String(c.status || r.Status || "").trim(),
     rmCode: cleanCode(c.rmCode || r.RMCode),
     rgCode: cleanCode(c.rgCode || r.RGCode),
@@ -1639,7 +1714,7 @@ async function renderTeamReport(){
     claimsByEmp[by].push(r);
     if(!lastClaim[by]||d>lastClaim[by]) lastClaim[by]=d;
     if(r.status===ST.DRAFT || isRejected(r.status)) return;
-    travelByEmp[by]+=Number(r.approved!=null?r.approved:r.claimed)||0;
+    travelByEmp[by]+=settledValue(r);
   });
 
   TR_ROWS=reportees.map(c=>({
@@ -2593,6 +2668,52 @@ function lineValue(it){
   return d.amt!=null?Number(d.amt):(Number(it.amt)||0);
 }
 
+/* ================= AMOUNT RULES, shared by every screen and report =================
+   Final Payable of a claim: what was sanctioned at approval (payable, else approved).
+   Settled value: the Final Payable once the claim is approved, else the amount recommended
+   so far, else the amount claimed. Zero is a real amount here: a claim approved at ₹0 shows
+   ₹0, never its claimed figure. */
+const hasAmt_ = v => v!==null && v!==undefined && v!=="" && !isNaN(Number(v));
+const SANCTIONED = [ST.APP, ST.HOLD, ST.PAID, ST.CLOSED];
+function claimFinal(r){
+  if(!r || r.status===ST.DRAFT || isRejected(r.status)) return null;
+  const done=SANCTIONED.indexOf(r.status)>-1;
+  for(const v of [r.payable, r.approved]){
+    if(!hasAmt_(v)) continue;
+    if(done || Number(v)>0) return Number(v);
+  }
+  return null;
+}
+function settledValue(r){
+  const f=claimFinal(r); if(f!=null) return f;
+  if(r && hasAmt_(r.recommended) && !isRejected(r.status)) return Number(r.recommended);
+  return Number(r&&r.claimed)||0;
+}
+/* Share a claim-level amount across its lines in proportion to what each line is worth now
+   (an approver's line figure, else the claimed amount; a rejected line 0). The last line
+   with weight takes the rounding, so the lines always add back to the total. */
+const SPREAD_CACHE = new WeakMap();
+function spreadOver(r,total){
+  const items=Array.isArray(r.items)?r.items:[];
+  const sig=total+"|"+items.length+"|"+items.map(x=>lineValue(x)+":"+(Number(x.amt)||0)).join(",");
+  const hit=SPREAD_CACHE.get(r); if(hit&&hit.sig===sig) return hit.out;
+  let w=items.map(lineValue);
+  if(!(w.reduce((a,b)=>a+b,0)>0)) w=items.map(x=>Number(x.amt)||0);
+  if(!(w.reduce((a,b)=>a+b,0)>0)) w=items.map(()=>1);
+  const W=w.reduce((a,b)=>a+b,0), T=Number(total)||0;
+  let last=-1; w.forEach((x,i)=>{ if(x>0) last=i; });
+  const out=w.map(x=>Math.round(T*x/W*100)/100);
+  if(last>-1){ const others=out.reduce((a,b,i)=>i===last?a:a+b,0); out[last]=Math.round((T-others)*100)/100; }
+  SPREAD_CACHE.set(r,{sig:sig,out:out});
+  return out;
+}
+/* A line's worth for analysis: its Final Payable once the claim is approved, else its
+   current value. */
+function lineSettled(r,it){
+  const v=linePayable(r,it);
+  return v===""||v==null ? lineValue(it) : Number(v)||0;
+}
+
 function itemTable(r,acting,k){
   const dec = (acting==="rm"||acting==="rg");
   const rev = (acting==="rev");
@@ -2793,7 +2914,8 @@ function actionBar(r,sc){
       ((!r.rgCode&&isHO(ME))?"Approve for payment":"Approve and send to HO Admin")+'</button>'+
     '<button type="button" class="btn btn-no" onclick="doReject(\''+sc+'\',\''+r.id+'\')">Reject</button></div>';
   if(canHoApprove) return '<div class="act">'+
-    '<div class="f"><label>Approved amount (₹)</label><input type="number" min="0" id="am-'+k+'" value="'+r.claimed+'"></div>'+
+    '<div class="f"><label>Approved amount (₹)'+(stageAmt(r.recommended)&&stageAmt(r.recommended)<Number(r.claimed)?' <span class="auto">as recommended</span>':'')+
+      '</label><input type="number" min="0" id="am-'+k+'" value="'+hoBulkAmt(r)+'"></div>'+
     '<div class="f"><label>Your remark</label><input id="rm-'+k+'" placeholder="Optional"></div>'+
     '<button type="button" class="btn btn-go" onclick="doHoApprove(\''+sc+'\',\''+r.id+'\')">Approve for payment</button>'+
     '<span style="font-size:10.5px;color:var(--muted);font-weight:700">This claimant has no manager stage, so HO Admin sanctions the amount.</span></div>';
@@ -2843,7 +2965,7 @@ function primeRevisionTotals(){
 function card(r,pick,sc){
   sc=sc||"g"; const k=sc+"-"+r.id;
   const box=pick?'<input type="checkbox" class="bx" value="'+r.id+'" onclick="event.stopPropagation();countSel()">':"";
-  const val=stageAmt(r.payable)||stageAmt(r.approved)||stageAmt(r.recommended)||Number(r.claimed)||0;
+  const val=settledValue(r);
   return '<div class="rq" id="rq-'+k+'">'+
     '<div class="rq-top" onclick="document.getElementById(\'rq-'+k+'\').classList.toggle(\'open\')">'+
       box+'<span class="rq-no">'+esc(r.no)+'</span>'+
@@ -3034,7 +3156,7 @@ async function dropDraft(id){
 /* Two queues now carry tick boxes, so every count is scoped to its own list.
    Counting across both would let a manager approve claims from the other tab. */
 function boxes(sc){
-  const el = sc==="apr" ? $("approveList") : $("checkList");
+  const el = sc==="apr" ? $("approveList") : sc==="ho" ? $("hoList") : $("checkList");
   return el ? [].slice.call(el.querySelectorAll(".bx")) : [];
 }
 function countSel(){
@@ -3043,6 +3165,26 @@ function countSel(){
     if($(cnt)) $(cnt).textContent=n;
     if($(bar)) $(bar).classList.toggle("on",all.length>0);
   });
+  /* HO Admin: only claims "Submitted for HO Admin Approval" carry a box */
+  const ho=boxes("ho"), hoOn=ho.filter(b=>b.checked);
+  if($("hoBulkbar")){
+    $("hoBulkbar").classList.toggle("on",ho.length>0);
+    $("hoBulkCount").textContent=hoOn.length; $("hoBulkAll").textContent=ho.length;
+    $("hoBulkVal").textContent=money(hoOn.reduce((s,b)=>{ const r=(MEM||[]).find(x=>x.id===b.value);
+      return s+(r?hoBulkAmt(r):0); },0));
+  }
+  /* a branch or engineer box is ticked when every claim under it is, part-ticked when some are */
+  document.querySelectorAll("#hoList .gbx").forEach(g=>{
+    const k=[].slice.call(($(g.dataset.grp)||document).querySelectorAll(".bx")), n=k.filter(b=>b.checked).length;
+    g.checked=k.length>0&&n===k.length; g.indeterminate=n>0&&n<k.length;
+  });
+}
+/* the amount HO Admin approves: what the reporting manager recommended, else the claimed amount */
+function hoBulkAmt(r){ return stageAmt(r.recommended)||Number(r.claimed)||0; }
+function hoGroupSel(g){
+  const box=$(g.dataset.grp); if(!box) return;
+  box.querySelectorAll(".bx").forEach(b=>b.checked=g.checked);
+  countSel();
 }
 function selectAll(on,sc){
   if(sc) boxes(sc).forEach(b=>b.checked=on);
@@ -3051,32 +3193,40 @@ function selectAll(on,sc){
 }
 /* Approves every ticked claim at the amount the reporting manager recommended.
    Anything that has moved on since the list was drawn is skipped and reported. */
-async function bulkApprove(){
-  const ids=boxes("apr").filter(b=>b.checked).map(b=>b.value);
+async function bulkApprove(sc){
+  sc=sc||"apr"; const asHo=sc==="ho";
+  const ids=boxes(sc).filter(b=>b.checked).map(b=>b.value);
   if(!ids.length){ alert("Tick at least one claim."); return; }
   const picked=ids.map(id=>MEM.find(x=>x.id===id)).filter(Boolean);
   const total=picked.reduce((s,r)=>s+(stageAmt(r.recommended)||Number(r.claimed)||0),0);
-  if(!confirm("Approve "+ids.length+" claim(s) at the recommended amount, "+money(total)+" in total?\n\n"+
-              "Each claim goes forward for payment. Approve one at a time instead if any needs a line checked."))
+  if(!confirm(asHo
+      ? "Approve "+ids.length+" claim(s) for payment, "+money(total)+" in total?\n\n"+
+        "Each claim is approved at the amount its reporting manager recommended, or at the claimed amount where "+
+        "no manager reviewed it. The claims move to Ready to pay. Open a claim and approve it on its own instead "+
+        "if any needs a different amount."
+      : "Approve "+ids.length+" claim(s) at the recommended amount, "+money(total)+" in total?\n\n"+
+        "Each claim goes forward for payment. Approve one at a time instead if any needs a line checked."))
     return;
   let done=0; const skipped=[];
   for(const id of ids){
     try{
       const r=await loadOne(id);
-      const mine = (r.status===ST.REC && cleanCode(r.rgCode)===cleanCode(ME)) ||
-                   (r.status===ST.HOA && isHO(ME));
+      const mine = asHo ? (r && r.status===ST.HOA && isHO(ME)) :
+                   ((r.status===ST.REC && cleanCode(r.rgCode)===cleanCode(ME)) ||
+                    (r.status===ST.HOA && isHO(ME)));
       if(!r || !mine){ skipped.push(r&&r.no||id); continue; }
       const amt = stageAmt(r.recommended) || Number(r.claimed) || 0;
       if(!(amt>0)){ skipped.push(r.no||id); continue; }
       r.approved=amt; r.payable=amt; r.status=ST.APP;
       r.trail.push({code:ME,act:"Approved",
-        remark:"Approved in bulk at the recommended amount "+money(amt),
+        remark:(asHo?"Approved in bulk by HO Admin at "+(stageAmt(r.recommended)?"the recommended amount ":"the claimed amount "):
+                     "Approved in bulk at the recommended amount ")+money(amt),
         ts:new Date().toISOString(),amt:amt});
       await syncToCloud(r); done++;
     }catch(e){ skipped.push(id); }
   }
   toast(done+" claim(s) approved"+(skipped.length?". These were skipped because they had already moved on: "+skipped.join(", "):"."), !skipped.length);
-  selectAll(false,"apr");
+  selectAll(false,sc);
   await refresh();
 }
 async function bulkRecommend(){
@@ -3622,7 +3772,8 @@ function buildFoodReport(from,to){
       if(lineRejected(it)) return;
       const d=dkey(it.date||r.claimDate||r.perFrom); if(!d||d<from||d>to) return;
       const i=mi[d.slice(0,7)]; if(i===undefined) return;
-      const amt=Number(it.amt)||0, key=by+"|"+d, km=dayKm[key]||0, band=foodBand(km), food=isFoodLine(it);
+      /* Final Payable once the claim is approved; before that the line's current value */
+      const amt=lineSettled(r,it), key=by+"|"+d, km=dayKm[key]||0, band=foodBand(km), food=isFoodLine(it);
       info[by]=info[by]||{name:r.name||emp.n||by, branch:b, zone:z};
       [ALL[i],(Z[z]=Z[z]||series())[i],(B[b]=B[b]||series())[i],(E[by]=E[by]||series())[i]].forEach(t=>{
         t.has=true; t.total+=amt; t.aeng[by]=1;
@@ -3855,7 +4006,7 @@ function buildFoodReport(from,to){
     ["Filters", (filters.length?"HO Admin filters applied: "+filters.join("; ")+".":"No HO Admin filter set — all branches, engineers and statuses.")+
       " Approved From / Approved To are not applied: this report goes by the date of the expense."],
     ["Sources","The application's claim book at the time of download. Drafts are excluded, and so are rejected claims and lines an approver rejected"+(keepRej?" — except that Rejected claims are included here because Claim Status is set to Rejected":"")+"."],
-    ["Food lines","Every line with Expense Type Food, plus any line whose mode is Breakfast, Lunch, Dinner, Tea - Snack, Food or Restaurants. Amount = the line's claimed amount."],
+    ["Food lines","Every line with Expense Type Food, plus any line whose mode is Breakfast, Lunch, Dinner, Tea - Snack, Food or Restaurants. Amount = the line's Final Payable once the claim is approved (the approved total shared across its lines in proportion to what each was allowed); for a claim still in approval, the latest figure an approver set on the line, else the claimed amount."],
     ["Day KM bands","Each Food line is placed by the engineer's total KM on that date across all travel modes: 0-100 KM (including days with no KM recorded), 101-150 KM, or more than 150 KM. The three bands add up to Food Expense. Day KM is taken from every live claim, so the claim status filter never moves a day between bands."],
     ["No KM recorded","Food on an engineer-day with no KM on any line — usually public transport entered without KM, or food claimed on a day with no travel line. It is part of the 0-100 KM band and also shown separately."],
     ["Engineer-days with Food","Distinct engineer + date combinations with at least one Food line (two meals on one day count once). Avg Food per Food-day = Food Expense ÷ engineer-days with Food."],
@@ -3904,25 +4055,68 @@ async function exportFoodReport(){
 const TRIP_BIKE   = ["Bike","Own Vehicle"];
 const TRIP_PUBLIC = ["Bus","Train","Metro","Ferry"];
 /* Value of a claim for reporting: what will actually be paid where that is known. */
-function claimValue(r){
-  return stageAmt(r.payable)||stageAmt(r.approved)||stageAmt(r.recommended)||Number(r.claimed)||0;
+function claimValue(r){ return settledValue(r); }
+/* Final Payable of a claim: its lines' Final Payable added up, exactly as the CRM file shows
+   them line by line (an approver's line amount, else the sanctioned total shared across the
+   lines, a rejected line at 0). A claim not yet sanctioned, with no line decisions, adds 0. */
+function claimFinalPayable(r){
+  const its=Array.isArray(r.items)?r.items:[];
+  if(!its.length) return stageAmt(r.payable)||stageAmt(r.approved)||0;
+  return its.reduce((s,it)=>{ const v=linePayable(r,it); return s+(v===""||v==null?0:Number(v)||0); },0);
 }
-/* One row per engineer, grouped by branch, with branch subtotals and a grand total. */
+/* One row per engineer, grouped by branch, with branch subtotals and a grand total.
+   Expense Claim is what the engineer claimed; Final Payable is what will be paid. */
 function summarySheet(list){
-  const head=["Branch","Engineer ID","Engineer","Claim From Date","Claim To Date","Days Count",
-    "KM Travel","Expense Claim","No of Bike Trips","No of Public Trans Trip","No of Other Mode Trips","Total Trips"];
+  const head=["Branch","Engineer ID","Engineer","Claim From Date","Claim To Date","Days Count","Nos of Calls",
+    "KM Travel","Expense Claim","Final Payable","No of Bike Trips",
+    "Bike Trips within "+BIKE_SLAB.limit+" KM/day","Bike Trips above "+BIKE_SLAB.limit+" KM/day",
+    "No of Public Trans Trip","No of Other Mode Trips","Total Trips"];
+  /* A Bike trip is banded by the engineer's total Bike KM that day across every live claim,
+     the same test that sets the ₹4 / ₹3 rate, so the band agrees with the rate paid.
+     Own Vehicle trips are counted in No of Bike Trips but sit in neither band: the slab
+     applies to Bike only. */
+  const bikeDay={};
+  (MEM||[]).filter(r=>r.status!==ST.DRAFT&&!isRejected(r.status)).forEach(r=>{
+    const d0=dkey(r.claimDate||r.perFrom)||"";
+    (Array.isArray(r.items)?r.items:[]).forEach(it=>{
+      if(it.cat!=="Travel"||!isBandMode(it.mode)) return;
+      const k=cleanCode(r.by)+"|"+(dkey(it.date)||d0)+"|"+r.id+"|"+it.id;
+      bikeDay[k]=Number(it.km)||0;
+    });
+  });
+  const bikeKm={};
+  Object.keys(bikeDay).forEach(k=>{ const p=k.split("|"), dk=p[0]+"|"+p[1]; bikeKm[dk]=(bikeKm[dk]||0)+bikeDay[k]; });
   const by={};
   list.forEach(r=>{
     const code=r.by||"", key=(r.branch||"")+"|"+code;
     const g = by[key] || (by[key]={branch:r.branch||"",code:code,name:r.name||(EMP[code]?EMP[code].n:""),
-      dates:{}, km:0, amt:0, bike:0, pub:0, oth:0});
+      dates:{}, calls:new Set(), km:0, amt:0, fp:0, bike:0, blo:0, bhi:0, pub:0, oth:0});
     const d=dkey(r.claimDate||r.perFrom);
     if(d) g.dates[d]=1;
-    g.amt += claimValue(r);
-    (Array.isArray(r.items)?r.items:[]).forEach(it=>{
+    g.amt += Number(r.claimed)||0;
+    g.fp  += claimFinalPayable(r);
+    /* Nos of Calls, counted as on the Management tab: a distinct ticket number; where the
+       ticket is blank or a run of zeros the UID; where both are missing, the line itself.
+       Old claims that kept the ticket only at claim level fall back to it. */
+    const its=Array.isArray(r.items)?r.items:[];
+    const legacy=its.every(x=>!String(x.ticket||"").trim()&&!String(x.uid||"").trim());
+    its.forEach((it,i)=>{
+      const tk=legacy?r.ticket:it.ticket, uid=legacy?r.uid:it.uid;
+      g.calls.add(!isPlaceholder(tk) ? "T:"+String(tk).trim().toUpperCase()
+                : !isPlaceholder(uid) ? "U:"+String(uid).trim().toUpperCase()
+                : "L:"+r.id+":"+i);
+    });
+    if(!its.length) g.calls.add("C:"+r.id);
+    its.forEach(it=>{
       if(it.cat!=="Travel") return;
       g.km += Number(it.km)||0;
-      if(TRIP_BIKE.indexOf(it.mode)>-1) g.bike++;
+      if(TRIP_BIKE.indexOf(it.mode)>-1){
+        g.bike++;
+        if(isBandMode(it.mode)){
+          const dk=cleanCode(code)+"|"+(dkey(it.date)||d||"");
+          if((bikeKm[dk]||0)>BIKE_SLAB.limit) g.bhi++; else g.blo++;
+        }
+      }
       else if(TRIP_PUBLIC.indexOf(it.mode)>-1) g.pub++;
       else g.oth++;
     });
@@ -3935,20 +4129,20 @@ function summarySheet(list){
   const pushSubtotal=()=>{
     if(!bt) return;
     rows.push([{v:branch+" Total",s:2},{v:"",s:2},{v:"",s:2},
-      {v:bt.from?dd(bt.from):"",s:2},{v:bt.to?dd(bt.to):"",s:2},{v:bt.days,s:2},{v:bt.km,s:2},{v:bt.amt,s:2},
-      {v:bt.bike,s:2},{v:bt.pub,s:2},{v:bt.oth,s:2},{v:bt.bike+bt.pub+bt.oth,s:2}]);
+      {v:bt.from?dd(bt.from):"",s:2},{v:bt.to?dd(bt.to):"",s:2},{v:bt.days,s:2},{v:bt.calls.size,s:2},{v:Math.round(bt.km),s:2},{v:r2(bt.amt),s:2},{v:r2(bt.fp),s:2},
+      {v:bt.bike,s:2},{v:bt.blo,s:2},{v:bt.bhi,s:2},{v:bt.pub,s:2},{v:bt.oth,s:2},{v:bt.bike+bt.pub+bt.oth,s:2}]);
   };
-  const grand={days:0,km:0,amt:0,bike:0,pub:0,oth:0,from:"",to:""};
+  const grand={days:0,calls:new Set(),km:0,amt:0,fp:0,bike:0,blo:0,bhi:0,pub:0,oth:0,from:"",to:""};
   groups.forEach(g=>{
-    if(g.branch!==branch){ pushSubtotal(); branch=g.branch; bt={days:0,km:0,amt:0,bike:0,pub:0,oth:0,from:"",to:""}; }
+    if(g.branch!==branch){ pushSubtotal(); branch=g.branch; bt={days:0,calls:new Set(),km:0,amt:0,fp:0,bike:0,blo:0,bhi:0,pub:0,oth:0,from:"",to:""}; }
     const ds=Object.keys(g.dates).sort();
     const from=ds[0]||"", to=ds[ds.length-1]||"";
     rows.push([{v:g.branch,s:4},{v:g.code,s:4},{v:g.name,s:4},
-      {v:from?dd(from):"",s:4},{v:to?dd(to):"",s:4},{v:ds.length,s:4},
-      {v:Math.round(g.km),s:4},{v:Math.round(g.amt*100)/100,s:4},
-      {v:g.bike,s:4},{v:g.pub,s:4},{v:g.oth,s:4},{v:g.bike+g.pub+g.oth,s:4}]);
+      {v:from?dd(from):"",s:4},{v:to?dd(to):"",s:4},{v:ds.length,s:4},{v:g.calls.size,s:4},
+      {v:Math.round(g.km),s:4},{v:r2(g.amt),s:4},{v:r2(g.fp),s:4},
+      {v:g.bike,s:4},{v:g.blo,s:4},{v:g.bhi,s:4},{v:g.pub,s:4},{v:g.oth,s:4},{v:g.bike+g.pub+g.oth,s:4}]);
     [bt,grand].forEach(t=>{
-      t.days+=ds.length; t.km+=g.km; t.amt+=g.amt; t.bike+=g.bike; t.pub+=g.pub; t.oth+=g.oth;
+      t.days+=ds.length; g.calls.forEach(c=>t.calls.add(c)); t.km+=g.km; t.amt+=g.amt; t.fp+=g.fp; t.bike+=g.bike; t.blo+=g.blo; t.bhi+=g.bhi; t.pub+=g.pub; t.oth+=g.oth;
       if(from&&(!t.from||from<t.from)) t.from=from;
       if(to&&(!t.to||to>t.to)) t.to=to;
     });
@@ -3957,14 +4151,14 @@ function summarySheet(list){
   pushSubtotal();
   if(groups.length){
     rows.push([{v:"Grand Total",s:3},{v:"",s:3},{v:"",s:3},
-      {v:grand.from?dd(grand.from):"",s:3},{v:grand.to?dd(grand.to):"",s:3},{v:grand.days,s:3},
-      {v:Math.round(grand.km),s:3},{v:Math.round(grand.amt*100)/100,s:3},
-      {v:grand.bike,s:3},{v:grand.pub,s:3},{v:grand.oth,s:3},
+      {v:grand.from?dd(grand.from):"",s:3},{v:grand.to?dd(grand.to):"",s:3},{v:grand.days,s:3},{v:grand.calls.size,s:3},
+      {v:Math.round(grand.km),s:3},{v:r2(grand.amt),s:3},{v:r2(grand.fp),s:3},
+      {v:grand.bike,s:3},{v:grand.blo,s:3},{v:grand.bhi,s:3},{v:grand.pub,s:3},{v:grand.oth,s:3},
       {v:grand.bike+grand.pub+grand.oth,s:3}]);
   }
   /* branch subtotal rows carry their own from/to, filled from the first engineer in the branch */
   return {name:"Summary", rows:rows,
-    widths:[16,12,26,15,15,10,11,14,14,20,20,11]};
+    widths:[16,12,26,15,15,10,11,11,14,14,14,22,22,20,20,11]};
 }
 function detailSheet(name, head, rows, widths){
   return {name:name,
@@ -3972,6 +4166,57 @@ function detailSheet(name, head, rows, widths){
     widths:widths||head.map(()=>16)};
 }
 
+
+/* ---------- Food Overview, one column: added to the Payment, CRM and Line Item downloads ----------
+   The same metrics as the Food Expense Analysis overview, on Final Payable amounts, totalled
+   over the claims in that download only, so it follows whatever filters or scope produced the download. Drafts,
+   rejected claims (unless every claim in the download is rejected) and lines an approver
+   rejected are left out. Each food line is banded by the engineer's total travel KM that day,
+   taken from every live claim, exactly as in the full Food Expense Analysis. */
+function foodOverviewSheet(list){
+  list=(list||[]).filter(r=>r&&r.status!==ST.DRAFT);
+  const allRej = list.length>0 && list.every(r=>isRejected(r.status));
+  const live = r => r.status!==ST.DRAFT && (allRej || !isRejected(r.status));
+  const dayKm={};
+  (MEM||[]).filter(r=>r.status!==ST.DRAFT && !isRejected(r.status)).concat(allRej?list:[]).forEach(r=>
+    (Array.isArray(r.items)?r.items:[]).forEach(it=>{
+      if(it.cat!=="Travel"||lineRejected(it)) return;
+      const d=dkey(it.date||r.claimDate||r.perFrom); if(!d) return;
+      const k=cleanCode(r.by)+"|"+d; dayKm[k]=(dayKm[k]||0)+(Number(it.km)||0);
+    }));
+  const t={food:0,total:0,lo:0,mid:0,hi:0,nokm:0,lines:0,fdays:{},feng:{},aeng:{}};
+  let d0="", d1="";
+  const seen=new Set();
+  list.filter(live).forEach(r=>{
+    if(seen.has(r.id)) return; seen.add(r.id);
+    const by=cleanCode(r.by);
+    (Array.isArray(r.items)?r.items:[]).forEach(it=>{
+      if(lineRejected(it)) return;
+      const d=dkey(it.date||r.claimDate||r.perFrom); if(!d) return;
+      /* amounts are the line's Final Payable, as in the CRM file; a line with no payable
+         yet (claim not sanctioned and no approver decision on it) is left out entirely */
+      const pv=linePayable(r,it); if(pv===""||pv==null) return;
+      if(!d0||d<d0) d0=d; if(!d1||d>d1) d1=d;
+      const amt=Number(pv)||0, key=by+"|"+d, km=dayKm[key]||0;
+      t.total+=amt; t.aeng[by]=1;
+      if(isFoodLine(it)){
+        const band=foodBand(km);
+        t.food+=amt; t[band]+=amt; if(km===0) t.nokm+=amt; t.lines++;
+        t.fdays[key]={b:band,n:km===0}; t.feng[by]=1;
+      }
+    });
+  });
+  const div=(a,b)=>b?a/b:0;
+  const rows=[[{v:"Metric",s:10},{v:"Date Range ("+(d0?dd(d0)+" - "+dd(d1):"no dated lines")+")",s:10}]];
+  [ ["Food Expense (₹)",3,17,r2(t.food)],
+    ["Total Expense (₹)",6,11,r2(t.total)],
+    ["Food share of Expense",6,14,div(t.food,t.total)],
+    ["Food Exp Charged - Engineer Travel in a day from 0-100 KM",6,11,r2(t.lo)],
+    ["Food Exp Charged - Engineer Travel in a day from 101-150 KM",6,11,r2(t.mid)],
+    ["Food Exp Charged - Engineer Travel in a day more than 150 KM",6,11,r2(t.hi)]
+  ].forEach(([l,ls,vs,v])=>rows.push([{v:l,s:ls},{v:v,s:vs}]));
+  return {name:"Food Overview", rows:rows, widths:[56,32.7], opt:{freeze:"B2", heights:{1:30}}};
+}
 function exportPayment(list){
   const head=["Claim No","Voucher No","Employee ID","Employee Name","Designation","Branch","Zone","Mobile",
     "Approval Level","Reporting Manager","Regional Manager","Branch Manager","Claim Date","Customer Segment","Customer Name",
@@ -3998,7 +4243,7 @@ function exportPayment(list){
   });
   if(!rows.length){ alert("Nothing matches the current filters, so there is nothing to export."); return; }
   xlsxDownload("Prostarm_Travel_Claims_Payment_"+(EXPORT_TAG?EXPORT_TAG+"_":"")+todayISO()+".xlsx",
-    [summarySheet(list), detailSheet("Payment Detail",head,rows)]);
+    [summarySheet(list), detailSheet("Payment Detail",head,rows), foodOverviewSheet(list)]);
 }
 /* What this single line will actually be paid.
    An approver records a decision per line, so where one exists that figure is the
@@ -4007,22 +4252,19 @@ function exportPayment(list){
    split across its lines in proportion to what each line claimed. A claim that has not
    been sanctioned yet is left blank rather than shown as zero, because zero on a
    payment sheet reads as a decision to pay nothing. */
+/* A line's Final Payable. Once the claim is approved, the sanctioned total is shared across
+   the lines in proportion to what each was allowed, so the lines always add up to the
+   claim's Final Payable, whoever approved it and at whatever amount (HO Admin can approve
+   a figure different from the line amounts a manager recommended). Before approval it is
+   the approver's line figure where one exists (0 for a rejected line), else blank. */
 function linePayable(r,it){
-  const d=lineDec(it);
-  if(d && d.amt!=null && d.amt!=="") return Number(d.amt)||0;
-  if(d && String(d.dec||"").toLowerCase().indexOf("reject")===0) return 0;
-  const total=Number(r.payable!=null?r.payable:r.approved);
-  if(!(total>0)) return "";
   const items=Array.isArray(r.items)?r.items:[];
-  const claimed=items.reduce((s2,x)=>s2+(Number(x.amt)||0),0);
-  if(!(claimed>0)) return "";
-  /* last line carries the rounding difference so the lines add back to the claim */
-  const idx=items.indexOf(it);
-  if(idx===items.length-1){
-    const others=items.slice(0,-1).reduce((s2,x)=>s2+Math.round(total*(Number(x.amt)||0)/claimed*100)/100,0);
-    return Math.round((total-others)*100)/100;
-  }
-  return Math.round(total*(Number(it.amt)||0)/claimed*100)/100;
+  const f=claimFinal(r), idx=items.indexOf(it);
+  if(f!=null && idx>-1) return spreadOver(r,f)[idx];
+  const d=lineDec(it);
+  if(d && String(d.dec||"").toLowerCase().indexOf("reject")===0) return 0;
+  if(d && d.amt!=null && d.amt!=="") return Number(d.amt)||0;
+  return "";
 }
 
 /* ================= TURNAROUND REPORT (HO ADMIN) =================
@@ -4269,9 +4511,10 @@ function exportLineItems(list){
     ["Claims",list.length+" claim(s), "+recs.length+" line(s)."],
     ["Day Bike KM","The engineer's total Bike KM on that date across all their claims, every leg claimed (drafts and rejected claims excluded). Own Vehicle KM does not count towards it."],
     ["Rate Applied","Bike: ₹"+BIKE_SLAB.low+" per KM when the day's Bike KM is "+BIKE_SLAB.limit+" or less, ₹"+BIKE_SLAB.high+" per KM on the whole day above it. Own Vehicle: ₹"+OWN_VEHICLE_RATE+" per KM. Other modes are claimed at actual bills."],
-    ["Approved Amount","What the approvers allowed on the line. Blank while the claim is still awaiting approval; 0 where the line was rejected."],
+    ["Approved Amount","The line's Final Payable. Once the claim is approved, the approved total is shared across its lines in proportion to what each was allowed, so the lines add up to the claim's Final Payable. Before approval: the approver's figure where one is set, else blank; 0 where the line was rejected."],
     ["Generated",dd(todayISO())]];
   if(noLines.length) notes.push(["Not included",noLines.length+" claim(s) had no line detail when this file was built: "+noLines.slice(0,20).join(", ")+(noLines.length>20?" …":"")]);
+  sheets.push(foodOverviewSheet(list));
   sheets.push({name:"Notes", rows:[[{v:"Item",s:10},{v:"Detail",s:10}]].concat(notes.map(n=>[{v:n[0],s:2},{v:n[1],s:9}])),
     widths:[18,110], opt:{freeze:false}});
   const mon=($("hMonth")&&$("hMonth").value)||"";
@@ -4301,7 +4544,7 @@ function exportCrm(list){
   if(skipped.length) alert("These claims were skipped because their line data could not be read: "+skipped.join(", "));
   if(!rows.length){ alert("Nothing matches the current filters, so there is nothing to export."); return; }
   xlsxDownload("Prostarm_Travel_Claims_CRM_Format_"+(EXPORT_TAG?EXPORT_TAG+"_":"")+todayISO()+".xlsx",
-    [summarySheet(list), detailSheet("CRM Detail",head,rows)]);
+    [summarySheet(list), detailSheet("CRM Detail",head,rows), foodOverviewSheet(list)]);
 }
 
 /* ================= MINIMAL XLSX READER ================= */
@@ -4992,7 +5235,7 @@ function anValue(r){
   const basis=($("anBasis")&&$("anBasis").value)||"settled";
   if(basis==="claimed") return Number(r.claimed)||0;
   if(basis==="paid")    return r.status===ST.PAID||r.status===ST.CLOSED ? (Number(r.payable)||0) : 0;
-  return Number(r.approved!=null?r.approved:(r.recommended!=null?r.recommended:r.claimed))||0;
+  return settledValue(r);
 }
 const anMoneyShort=v=>{
   v=Number(v)||0;
@@ -5135,8 +5378,9 @@ async function renderAnalysis(){
     bump(byMonth,m,v);
     /* call type and visit type live on the line, so a claim can span several */
     if(items.length){
-      const share=v/items.length;
-      items.forEach(x=>{
+      const shares=spreadOver(r,v);
+      items.forEach((x,xi)=>{
+        const share=shares[xi];
         bump(byCall,purposeCategory(x.purpose),share,{km:x.cat==="Travel"?(Number(x.km)||0):0,lines:1,eng:r.by,br:r.branch,d:cd});
         bump(byVisit,x.cat||"Not recorded",share,{lines:1});
         if(x.cat==="Travel") bump(byMode,x.mode||"Not recorded",share,{km:Number(x.km)||0,lines:1});
@@ -5354,27 +5598,27 @@ function anExport(){
   const period=(D.first?dd(D.first)+" to "+dd(D.last):"no dated claims");
   sheets.push(detailSheet("Branch wise",
     ["Branch","Expense","From date","To date","Claims","Engineers","KM","Avg per claim"],
-    D.B.map(x=>[x.k,x.v,x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",x.n,Object.keys(x.eng).length,x.km,
+    D.B.map(x=>[x.k,r2(x.v),x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",x.n,Object.keys(x.eng).length,x.km,
                 Math.round(x.v/x.n)]),[24,16,14,14,10,12,12,14]));
   sheets.push(detailSheet("Engineer wise",
     ["Engineer","Code","Branch","Expense","From date","To date","Claims","KM","Avg per claim"],
     D.E.map(x=>{const n=x.k.split("\u0001");
-      return [n[0],n[1]||"",Object.keys(x.br).join(", "),x.v,x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",
+      return [n[0],n[1]||"",Object.keys(x.br).join(", "),r2(x.v),x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",
               x.n,x.km,Math.round(x.v/x.n)];}),[26,12,20,16,14,14,10,12,14]));
   sheets.push(detailSheet("Call type",
     ["Call type","Expense","From date","To date","Lines","Engineers","Branches","KM"],
-    D.C.map(x=>[x.k,x.v,x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",x.lines,Object.keys(x.eng).length,
+    D.C.map(x=>[x.k,r2(x.v),x.d0?dd(x.d0):"",x.d1?dd(x.d1):"",x.lines,Object.keys(x.eng).length,
                 Object.keys(x.br).length,x.km]),[34,16,14,14,10,12,12,12]));
   sheets.push(detailSheet("Visit type",["Visit type","Expense","Lines"],
-    D.V.map(x=>[x.k,x.v,x.lines]),[22,16,10]));
+    D.V.map(x=>[x.k,r2(x.v),x.lines]),[22,16,10]));
   sheets.push(detailSheet("Journey mode",["Mode","Expense","Lines","KM"],
-    D.M.map(x=>[x.k,x.v,x.lines,x.km]),[18,16,10,12]));
+    D.M.map(x=>[x.k,r2(x.v),x.lines,x.km]),[18,16,10,12]));
   sheets.push(detailSheet("Customer segment",["Segment","Expense","Lines"],
-    D.S.map(x=>[x.k,x.v,x.lines]),[26,16,10]));
+    D.S.map(x=>[x.k,r2(x.v),x.lines]),[26,16,10]));
   sheets.push(detailSheet("By month",["Month","Expense","Claims"],
-    D.MON.map(x=>[x.k,x.v,x.n]),[14,16,10]));
+    D.MON.map(x=>[x.k,r2(x.v),x.n]),[14,16,10]));
   sheets.push(detailSheet("By status",["Status","Value","Claims"],
-    D.ST.map(x=>[x.k,x.v,x.n]),[34,16,10]));
+    D.ST.map(x=>[x.k,r2(x.v),x.n]),[34,16,10]));
   /* One row per expense line, the same columns as Download CRM Format plus the fields
      the analysis groups on, so the workbook can be pivoted without going back to the
      portal. Claims whose lines are not in memory are listed rather than dropped
@@ -5384,7 +5628,7 @@ function anExport(){
     "Call Type / Purpose","Expenses Type","Travel Mode / Expense Mode",
     "Journey From","Journey From Pincode","Journey To","Journey To Pincode",
     "Km Travel","Day KM (all modes)","Bike Day KM (band)","Reference KM (Pincode)","Rate/KM",
-    "Line Amount","Bills on line","Claim Total Claimed","Approved Amount","Payable Amount",
+    "Line Amount","Bills on line","Claim Total Claimed","Claim Approved Amount","Final Payable",
     "Claim Status","Payment Status","Payment Reference","Payment Date"];
   const crmRows=[]; const noLines=[];
   D.rows.forEach(r=>{
@@ -5405,7 +5649,7 @@ function anExport(){
         Number(it.rate)||"", Number(it.amt)||0,
         (Array.isArray(it.att)?it.att.length:0),
         Number(r.claimed)||0, r.approved==null?"":Number(r.approved),
-        r.payable==null?"":Number(r.payable),
+        linePayable(r,it),
         r.status||"", pay.status||"", pay.ref||"", pay.date?dd(pay.date):""]);
     });
   });
@@ -5509,7 +5753,7 @@ function mgValue(r){
   const b="settled";
   if(b==="claimed") return Number(r.claimed)||0;
   if(b==="paid") return (r.status===ST.PAID||r.status===ST.CLOSED)?(Number(r.payable)||0):0;
-  return Number(r.approved!=null?r.approved:(r.recommended!=null?r.recommended:r.claimed))||0;
+  return settledValue(r);
 }
 /* Weeks within the month, as the business counts them: Week 1 is the 1st to the 7th,
    Week 2 the 8th to the 14th, and Week 5 whatever is left after the 28th. A week never
@@ -5734,13 +5978,14 @@ async function renderMgmt(){
     const d=dkey(r.claimDate||r.perFrom)||"";
     const wk=mgWeek(d); wkLabel[wk.k]=wk.label;
     if(!items.length){ noLines++; return; }
-    const share=v/items.length;
+    const shares=spreadOver(r,v);
     /* Ticket and UID are captured per line. The claim-level fields only mirror the first
        line, so borrowing them for another line hands it someone else's UID and merges two
        separate visits into one call. Fall back to them only for old claims that recorded
        nothing per line. */
     const legacy=items.every(x=>!String(x.ticket||"").trim()&&!String(x.uid||"").trim());
     items.forEach((it,i)=>{
+      const share=shares[i];
       const tk=legacy?r.ticket:it.ticket, uid=legacy?r.uid:it.uid;
       const tkPh=isPlaceholder(tk), uidPh=isPlaceholder(uid);
       /* a genuine ticket is the call; failing that the UID; failing both, the line itself */
@@ -6028,8 +6273,14 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
       (HO_GROUPED?'<button type="button" class="btn" onclick="hoExpandAll(true)">Expand all</button>'+
                   '<button type="button" class="btn" onclick="hoExpandAll(false)">Collapse all</button>':"")+
     '</div></div>';
+  /* ticks survive a redraw (a refresh, a filter change) for claims still on the list */
+  const kept=new Set(boxes("ho").filter(b=>b.checked).map(b=>b.value));
+  const pick=r=>r.status===ST.HOA&&isHO(ME);
+  const done=()=>{ boxes("ho").forEach(b=>{ if(kept.has(b.value)) b.checked=true; }); };
   if(!rows.length){ el.innerHTML=bar+'<div class="empty"><b>'+emptyTitle+'</b>'+emptyLine+'</div>'; return; }
-  if(!HO_GROUPED){ el.innerHTML=bar+rows.map(r=>card(r,false,"ho")).join(""); return; }
+  if(!HO_GROUPED){ el.innerHTML=bar+rows.map(r=>card(r,pick(r),"ho")).join(""); done(); return; }
+  const gbx=(a,id)=>a.some(pick)?'<input type="checkbox" class="gbx" data-grp="'+id+'" title="Select every claim awaiting HO approval here" '+
+    'onclick="event.stopPropagation()" onchange="hoGroupSel(this)">':"";
 
   /* a short list opens on sight; a long one starts folded so it can be scanned */
   const openDefault = rows.length<=15;
@@ -6050,7 +6301,7 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
   }).forEach(b=>{
     const engs=B[b], all=Object.values(engs).flat(), bid="hob-"+cssSafe(b), bo=isOpen(bid);
     h+='<div class="hbar hbar-br" onclick="hoToggle(\''+bid+'\',this)">'+
-        '<span class="tog">'+(bo?"\u2212":"+")+'</span>'+
+        '<span class="tog">'+(bo?"\u2212":"+")+'</span>'+gbx(all,bid)+
         '<div><div class="hTtl">'+esc(b.replace(/^[A-Z]{2}_/,""))+pill(act(all))+'</div>'+
           '<div class="hSub">'+esc(b)+' · '+Object.keys(engs).length+' engineer(s) · '+all.length+' claim(s)</div></div>'+
         '<div class="hAmt">'+money(sumV(all))+'</div></div>'+
@@ -6058,16 +6309,16 @@ function hoGroupedList(rows,emptyTitle,emptyLine){
     Object.keys(engs).sort((x,y)=>sumV(engs[y])-sumV(engs[x])||x.localeCompare(y)).forEach(e=>{
       const list_=engs[e], p=e.split("\u0001"), eid="hoe-"+cssSafe(b+"-"+p[1]), eo=isOpen(eid);
       h+='<div class="hbar hbar-emp" onclick="hoToggle(\''+eid+'\',this)">'+
-          '<span class="tog">'+(eo?"\u2212":"+")+'</span>'+
+          '<span class="tog">'+(eo?"\u2212":"+")+'</span>'+gbx(list_,eid)+
           '<div><div class="hTtl">'+esc(p[0])+pill(act(list_))+'</div>'+
             '<div class="hSub">'+esc(p[1])+' · '+list_.length+' claim(s)</div></div>'+
           '<div class="hAmt">'+money(sumV(list_))+'</div></div>'+
         '<div class="hbody" id="'+eid+'" style="display:'+(eo?"":"none")+'">'+
-          list_.map(r=>card(r,false,"ho")).join("")+'</div>';
+          list_.map(r=>card(r,pick(r),"ho")).join("")+'</div>';
     });
     h+='</div>';
   });
-  el.innerHTML=bar+h;
+  el.innerHTML=bar+h; done();
 }
 function list(el,rows,emptyTitle,emptyLine,pick,sc){
   $(el).innerHTML=rows.length?rows.map(r=>card(r,pick,sc)).join("")
@@ -6175,8 +6426,7 @@ async function initializeApp() {
   const code = String(SESSION_USER.username).trim().toUpperCase();
 
   try {
-    const rawResponse = await api("bootstrap", { empCode: code });   /* TE_Users list, no passwords */
-    const excelData = rawResponse.value ? rawResponse.value : rawResponse;
+    const excelData = await loadMaster(code);
 
     if (!Array.isArray(excelData) || !excelData.length) {
       throw new Error("Empty config data from server.");
@@ -6357,7 +6607,11 @@ async function initializeApp() {
 
   } catch(err) {
     console.error("Failed to fetch config", err);
-    document.getElementById("loading").innerHTML = '<div style="padding:20px;text-align:center;color:#c0392b">Error loading employee data: ' + err.message + '</div>';
+    document.getElementById("loading").innerHTML = '<div style="padding:20px;text-align:center;color:#c0392b">Error loading employee data: ' + esc(err.message) +
+      '<div style="margin-top:8px;color:var(--muted);font-weight:600;font-size:13px">The server did not answer after two tries. This is usually the Power Automate flow running slowly.</div>' +
+      '<div style="margin-top:14px;display:flex;gap:8px;justify-content:center">' +
+        '<button type="button" class="btn btn-main" onclick="location.reload()">Try again</button>' +
+        '<button type="button" class="btn" onclick="location.href=\'index.html\'">Back to sign in</button></div></div>';
     return;
   }
 
