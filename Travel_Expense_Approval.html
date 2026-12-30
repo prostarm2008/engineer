@@ -690,7 +690,7 @@ tr.anKid td:first-child{padding-left:30px!important;color:var(--navy)}
       <h3>Bulk Employee Claim Upload<em>Excel in, claims out, routed to the Regional Manager</em></h3>
       <div class="body">
         <div class="msg" id="bToast"></div>
-        <div class="cond">Fill the <b>Bulk_Engineer_Claim_Upload_Template.xlsx</b> and drop it below. Every rule in the
+        <div class="cond">Fill the <b>Bulk_Employee_Claim_Upload_Template.xlsx</b> and drop it below. Every rule in the
           workbook is re-checked here, because Excel does not validate pasted cells. Nothing is created until you press Create.</div>
         <div class="dl" style="margin-bottom:10px">
           <div><span>Uploading as</span><b id="bWho">—</b></div>
@@ -1637,7 +1637,8 @@ function trFindMatches(q){
   const t=teamBelow(ME), mine={};
   t.direct.concat(t.indirect).forEach(c=>mine[cleanCode(c)]=1);
   return (MEM||[]).filter(r=>mine[cleanCode(r.by)] &&
-      (String(r.voucher||"").toUpperCase().indexOf(q)>-1 || String(r.no||"").toUpperCase().indexOf(q)>-1))
+      (String(r.voucher||"").toUpperCase().indexOf(q)>-1 || String(r.no||"").toUpperCase().indexOf(q)>-1 ||
+       (r.prevNos||[]).some(x=>x&&(String(x.no||"").toUpperCase().indexOf(q)>-1||String(x.voucher||"").toUpperCase().indexOf(q)>-1))))
     .sort((a,b)=>String(dkey(b.claimDate||b.perFrom)).localeCompare(String(dkey(a.claimDate||a.perFrom))))
     .slice(0,10);
 }
@@ -1858,7 +1859,7 @@ $("logoutBtn").addEventListener("click",async()=>{
 });
 $("claimDate").addEventListener("change",()=>{
   syncItemDates(); queueRender(); checkDateClash();
-  if(!EDITING){ const n=claimNumbers(ME,EMP[ME].b,dkey($("claimDate").value));
+  if(!EDITING){ const n=claimNumbers(ME,EMP[ME].b,dkey($("claimDate").value),null);
     CLAIMNO=n.no; VOUCHNO=n.voucher; $("claimNoTop").textContent=CLAIMNO; $("voucher").value=VOUCHNO; }
 });
 $("addItem").addEventListener("click",()=>addItem());
@@ -1937,22 +1938,45 @@ function enterApp(c){
   stampHeader(); clearItems(); addItem(); route(); buildHoFilters(); wireExportButtons(); refresh();
 }
 
-/* A claim number used to end in a random four-digit number. With a hundred or more
-   claims a month in a branch, two employees drawing the same number is close to certain,
-   and it happened: one voucher number on two employees' claims, so a UTR could be posted
-   against the wrong person. The rule that already exists — one claim per employee per
-   date — gives a key that is unique by construction, so the number is now built from it:
-       TC/{branch}/{yymm of the claim date}/{employee code}-{day}
-   e.g. TC/PN/2611/PM1392-25. It cannot collide, and it tells you whose claim it is and
-   for which day. Older numbers keep their four-digit form, so the two never overlap. */
-function claimNumbers(emp,branch,isoDate){
-  const bc=String(branch||"BR").split("_")[0];
+/* ---------- Claim and voucher numbers ----------
+   Claim No  TC/{Emp ID}/{MON}/{DD}/{YYYY}     e.g. TC/PM1795/DEC/15/2026
+   Voucher   TV/{Emp ID}/{MON}/{DD}/{YYYY}     e.g. TV/PM1795/DEC/15/2026
+   built from the employee and the claim date. An employee can hold more than one claim
+   for a date (a rejected claim filed again, or a bulk upload beside a portal claim), so
+   the second and later ones take -2, -3 …: TC/PM1795/DEC/15/2026-2. Every number the
+   portal knows of (current or previous, any status) is checked, so a number is never
+   handed out twice. Paid claims keep the number they were paid under. */
+const NUM_RE=/^T[CV]\/([A-Z0-9]+)\/([A-Z]{3})\/(\d{2})\/(\d{4})(?:-(\d+))?$/;
+const MONU=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+function numberBase(emp,isoDate){
   const d=/^\d{4}-\d{2}-\d{2}$/.test(isoDate||"")?isoDate:todayISO();
-  const tag=d.slice(2,4)+d.slice(5,7)+"/"+cleanCode(emp).toUpperCase().replace(/[^A-Z0-9]/g,"")+"-"+d.slice(8,10);
-  return {no:"TC/"+bc+"/"+tag, voucher:"TV/"+bc+"/"+tag};
+  return cleanCode(emp).toUpperCase().replace(/[^A-Z0-9]/g,"")+"/"+MONU[Number(d.slice(5,7))-1]+"/"+d.slice(8,10)+"/"+d.slice(0,4);
 }
+/* every claim and voucher number in use, except on the claim being numbered */
+function takenNumbers(excludeId,extra){
+  const t=new Set(extra?[...extra]:[]);
+  (MEM||[]).forEach(r=>{
+    if(excludeId&&String(r.id)===String(excludeId)) return;
+    [r.no,r.voucher].concat((r.prevNos||[]).flatMap(x=>[x.no,x.voucher])).forEach(v=>{ if(v) t.add(String(v).trim().toUpperCase()); });
+  });
+  return t;
+}
+function claimNumbers(emp,branch,isoDate,excludeId,taken){
+  const base=numberBase(emp,isoDate), T=taken||takenNumbers(excludeId);
+  for(let k=1;;k++){
+    const sfx=k===1?"":"-"+k, no="TC/"+base+sfx, voucher="TV/"+base+sfx;
+    if(!T.has(no)&&!T.has(voucher)) return {no:no,voucher:voucher};
+  }
+}
+/* the number already follows the pattern for this employee and date */
+function numberFits(r){
+  const m=NUM_RE.exec(String(r.no||"").toUpperCase());
+  return !!m && ("TC/"+numberBase(r.by,dkey(r.claimDate||r.perFrom))) === String(r.no).toUpperCase().replace(/-\d+$/,"")
+    && String(r.voucher||"").toUpperCase()===String(r.no).toUpperCase().replace(/^TC/,"TV");
+}
+const isPaidClaim = r => r.status===ST.PAID || r.status===ST.CLOSED || (r.pay&&String(r.pay.status||"").toLowerCase()==="paid");
 function stampHeader(){
-  const n=claimNumbers(ME,EMP[ME].b,dkey($("claimDate").value)||todayISO());
+  const n=claimNumbers(ME,EMP[ME].b,dkey($("claimDate").value)||todayISO(),EDITING);
   CLAIMNO=n.no; VOUCHNO=n.voucher;
   $("claimNoTop").textContent=CLAIMNO;
   $("voucher").value=VOUCHNO;
@@ -2409,15 +2433,11 @@ function collect(status){
   applyBikeRates();
   const e=EMP[ME], claimed=ITEMS.reduce((s,i)=>s+(Number(i.amt)||0),0);
   const cd=dkey($("claimDate").value);
-  const fresh=claimNumbers(ME,e.b,cd);
-  /* A new claim takes the number for its date. An edited claim keeps its number, unless
-     it is already in the new form and its date has been changed — then it takes the new
-     date's number, so it can never end up sharing a number with a claim filed for that
-     date. Old four-digit numbers are left alone; they cannot clash with the new form. */
-  const newForm = /\/[A-Z0-9]+-\d{2}$/.test(CLAIMNO||"");
-  const tail=x=>String(x).split("/").slice(2).join("/");      /* "2611/PM1392-25" */
-  const dateMoved = newForm && tail(CLAIMNO)!==tail(fresh.no);
-  if(!EDITING || !CLAIMNO || dateMoved){ CLAIMNO=fresh.no; VOUCHNO=fresh.voucher; }
+  /* A new claim takes the next free number for its date. An edited claim keeps its number
+     unless its date has been changed, when it takes the next free number for the new date. */
+  const base="TC/"+numberBase(ME,cd);
+  const dateMoved = !!CLAIMNO && String(CLAIMNO).toUpperCase().replace(/-\d+$/,"")!==base;
+  if(!EDITING || !CLAIMNO || dateMoved){ const fresh=claimNumbers(ME,e.b,cd,EDITING); CLAIMNO=fresh.no; VOUCHNO=fresh.voucher; }
   return {
     id:"TX"+Date.now()+Math.floor(Math.random()*999), no:CLAIMNO, voucher:VOUCHNO,
     by:ME, name:e.n, desig:e.d, branch:e.b, zone:e.z, mobile:$("mobile").value.trim(),
@@ -2514,6 +2534,18 @@ async function persist(r, okMsg) {
     r.id = prev.id;
     r.no = prev.no || r.no;
     r.voucher = prev.voucher || r.voucher;
+    /* HO Admin may have renumbered the claim since this page loaded: take the number held
+       in SharePoint so the save cannot put the old one back */
+    try {
+      const live = await loadOne(prev.id);
+      if (live && live.no) {
+        const dateSame = dkey(live.claimDate||live.perFrom) === dkey(r.claimDate||r.perFrom);
+        if (dateSame) { r.no = live.no; r.voucher = live.voucher || r.voucher; }
+        if (Array.isArray(live.prevNos)) r.prevNos = live.prevNos;
+        (live.trail||[]).forEach(t => { if (t && t.act==="Renumbered" &&
+          !(r.trail||[]).some(x => x && x.act==="Renumbered" && x.ts===t.ts)) (r.trail=r.trail||[]).push(t); });
+      }
+    } catch (e) {}
     r.createdAt = prev.createdAt || r.createdAt;
     r.submittedAt = r.submittedAt || prev.submittedAt;
   }
@@ -5020,6 +5052,7 @@ $("bCommit").addEventListener("click",async()=>{
     "?\nEach one is routed straight to the Regional Manager for approval.")) return;
 
   const list=await loadAll(), now=new Date().toISOString();
+  const BULK_TAKEN=takenNumbers(null);   /* numbers in use, plus those minted in this batch */
   const groups={};
   ok.forEach(r=>{ const k=r.eng+"|"+r.date; (groups[k]=groups[k]||[]).push(r); });
   let made=0;
@@ -5039,7 +5072,8 @@ $("bCommit").addEventListener("click",async()=>{
       desc:r.claimType+" · "+r.category+" · "+r.project+" (Excel row "+r.xl+")"+
            (r.warn.length?" · DUPLICATE FLAGGED: "+r.warn.join("; "):""), att:[]}));
     const claimed=items.reduce((s,i)=>s+i.amt,0);
-    const nums=claimNumbers(g[0].eng,e.b,g[0].date);
+    const nums=claimNumbers(g[0].eng,e.b,g[0].date,null,BULK_TAKEN);
+    BULK_TAKEN.add(nums.no); BULK_TAKEN.add(nums.voucher);
     const r={
       id:"TX"+Date.now()+made+Math.floor(Math.random()*999),
       no:nums.no,
@@ -5144,8 +5178,12 @@ async function parsePayments(grid,fileName){
      column decides between them. A plain map here kept only the last claim seen, which
      meant one employee's UTR could be posted against the other's claim. */
   const byVoucher={};
-  live.forEach(r=>{ if(r.voucher){ const k=String(r.voucher).trim().toUpperCase();
-    (byVoucher[k]=byVoucher[k]||[]).push(r); } });
+  /* a payment sheet downloaded before the claims were renumbered carries the old voucher
+     numbers, so each claim is found by its current and its previous vouchers */
+  live.forEach(r=>{
+    const ks=new Set([r.voucher].concat((r.prevNos||[]).map(x=>x&&x.voucher)).filter(Boolean).map(v=>String(v).trim().toUpperCase()));
+    ks.forEach(k=>(byVoucher[k]=byVoucher[k]||[]).push(r));
+  });
   /* the Emp ID column exists on sheets downloaded since it was added; older sheets lack it */
   let empCol=0;
   Object.keys(hdr).forEach(c=>{ if(/^emp\s*id$/i.test(cellStr(hdr[c]))) empCol=Number(c); });
@@ -5175,8 +5213,11 @@ async function parsePayments(grid,fileName){
       if(!emp) rec.err.push("Voucher shared by "+cands.length+" claims ("+cands.map(x=>x.by).join(", ")+
                             ") — add the Emp ID to say which one is being paid");
       else {
-        claim=cands.find(x=>cleanCode(x.by)===emp)||null;
-        if(!claim) rec.err.push("None of the claims on this voucher belongs to "+emp+
+        const mine=cands.filter(x=>cleanCode(x.by)===emp);
+        if(mine.length===1) claim=mine[0];
+        else if(mine.length>1) rec.err.push("This old voucher number was on "+mine.length+" claims of "+emp+" ("+
+          mine.map(x=>x.no).join(", ")+"). Use the new voucher numbers from a fresh payment sheet.");
+        else rec.err.push("None of the claims on this voucher belongs to "+emp+
                                 " (it is on "+cands.map(x=>x.by).join(", ")+")");
       }
     }
@@ -6254,58 +6295,93 @@ function hoExpandAll(open){
     k.style.display=open?"":"none"; HO_OPEN[k.id]=open; });
   document.querySelectorAll("#hoList .hbar .tog").forEach(t=>{ t.textContent=open?"\u2212":"+"; });
 }
-/* Claim numbers held by more than one claim, from the old random numbering. */
+/* Claim numbers held by more than one claim where at least one of them can still be
+   changed (paid claims keep their numbers, so a clash between paid claims only is history). */
 function sharedNumbers(){
   const g={};
   (MEM||[]).forEach(r=>{ if(r.no){ const k=String(r.no).trim().toUpperCase(); (g[k]=g[k]||[]).push(r); } });
-  return Object.keys(g).filter(k=>g[k].length>1).map(k=>({no:k,claims:g[k]}));
+  return Object.keys(g).filter(k=>g[k].length>1 && g[k].some(c=>!isPaidClaim(c))).map(k=>({no:k,claims:g[k]}));
 }
-/* Gives every claim in a shared group except one its own number, built the new way from
-   its employee and date. The claim that keeps the old number is a paid one where there is
-   one, since its UTR is already recorded against it; otherwise the earliest submitted.
-   Paid and closed claims are never renumbered. The old number is kept in the trail. */
-async function fixSharedNumbers(){
-  const groups=sharedNumbers();
-  const plan=[];
-  groups.forEach(g=>{
-    const settled=x=>x.status===ST.PAID||x.status===ST.CLOSED;
-    const keep=g.claims.find(settled) ||
-      g.claims.slice().sort((a,b)=>String(a.submittedAt||a.createdAt||"").localeCompare(String(b.submittedAt||b.createdAt||"")))[0];
-    g.claims.forEach(c=>{ if(c!==keep && !settled(c)) plan.push(c); });
-  });
-  if(!plan.length){ alert("Nothing to renumber. Every shared number is on claims that are already paid."); return; }
-  const preview=plan.slice(0,12).map(c=>{ const n=claimNumbers(c.by,c.branch,dkey(c.claimDate||c.perFrom));
-    return c.no+" ("+c.by+")  →  "+n.no; }).join("\n");
-  if(!confirm("Give "+plan.length+" claim(s) their own numbers?\n\n"+preview+(plan.length>12?"\n… and "+(plan.length-12)+" more":"")+
-              "\n\nThe voucher number changes with the claim number. Any voucher already printed for these claims "+
-              "will show the old number; the old number is recorded in each claim's trail.")) return;
-  let done=0; const failed=[];
-  for(const c of plan){
-    try{
-      const r=await loadOne(c.id);
-      if(!r||r.status===ST.PAID||r.status===ST.CLOSED){ failed.push(c.no); continue; }
-      const n=claimNumbers(r.by,r.branch,dkey(r.claimDate||r.perFrom));
-      const old=r.no;
-      r.no=n.no; r.voucher=n.voucher;
-      r.trail.push({code:ME,act:"Renumbered",remark:"Claim number was shared with another employee's claim. "+
-        old+" → "+n.no+" (voucher "+n.voucher+")",ts:new Date().toISOString(),amt:null});
-      await syncToCloud(r); done++;
-    }catch(e){ failed.push(c.no); }
-  }
+/* Every unpaid claim whose number does not follow TC/{Emp ID}/{MON}/{DD}/{YYYY}, or shares
+   its number with another claim, with the number it will get. Within one employee and date
+   the earliest filed claim takes the plain number and later ones -2, -3 … */
+function renumberPlan(){
+  const all=MEM||[];
+  const shared=new Set(sharedNumbers().map(g=>g.no));
+  const fits=r=>numberFits(r)&&!shared.has(String(r.no).trim().toUpperCase());
+  const todo=all.filter(r=>!isPaidClaim(r)&&!fits(r));
+  const todoIds=new Set(todo.map(r=>r.id));
+  const taken=new Set();
+  all.forEach(r=>{ if(todoIds.has(r.id)) return;
+    [r.no,r.voucher].concat((r.prevNos||[]).flatMap(x=>[x.no,x.voucher])).forEach(v=>{ if(v) taken.add(String(v).trim().toUpperCase()); }); });
+  /* old numbers of the claims being renumbered are not handed out again either */
+  todo.forEach(r=>[r.no,r.voucher].forEach(v=>{ if(v) taken.add(String(v).trim().toUpperCase()); }));
+  const when=r=>String(r.submittedAt||r.createdAt||"")+"|"+String(r.id);
+  return todo.slice().sort((a,b)=>{
+      const ka=numberBase(a.by,dkey(a.claimDate||a.perFrom)), kb=numberBase(b.by,dkey(b.claimDate||b.perFrom));
+      return ka<kb?-1:ka>kb?1:when(a).localeCompare(when(b));
+    }).map(r=>{
+      const n=claimNumbers(r.by,r.branch,dkey(r.claimDate||r.perFrom),r.id,taken);
+      taken.add(n.no); taken.add(n.voucher);
+      return {r:r,no:n.no,voucher:n.voucher};
+    });
+}
+let RENUM_STOP=false, RENUM_BUSY=false;
+async function renumberUnpaid(){
+  if(!isHO(ME)) return;
+  if(RENUM_BUSY){ alert("Renumbering is already running."); return; }
+  const plan=renumberPlan();
+  if(!plan.length){ alert("Every unpaid claim already has a unique number in the TC/Emp ID/MON/DD/YYYY pattern."); return; }
+  const preview=plan.slice(0,12).map(x=>x.r.no+" ("+x.r.by+", "+x.r.status+")  →  "+x.no).join("\n");
+  if(!confirm("Renumber "+plan.length+" unpaid claim(s) to the new pattern?\n\n"+preview+
+      (plan.length>12?"\n… and "+(plan.length-12)+" more":"")+
+      "\n\nClaim No becomes TC/{Emp ID}/{MON}/{DD}/{YYYY} and Voucher No TV/… with the same tail; "+
+      "a second claim for the same employee and date gets -2. Paid claims are not touched. "+
+      "Each claim keeps its old numbers, so payment sheets already downloaded still match on upload.\n\n"+
+      "Keep this tab open until it finishes. It can be stopped and run again; claims already done are skipped."))
+    return;
+  RENUM_BUSY=true; RENUM_STOP=false;
+  const box=$("renumBox"); let done=0, skipped=0; const failed=[];
+  const show=()=>{ if(box) box.innerHTML='<b>Renumbering '+(done+skipped+failed.length)+' of '+plan.length+'</b> · '+done+' done'+
+      (skipped?' · '+skipped+' skipped (paid or changed meanwhile)':'')+(failed.length?' · '+failed.length+' failed':'')+
+      ' <button type="button" class="btn" style="margin-left:6px" onclick="RENUM_STOP=true">Stop</button>'; };
+  if(box){ box.className="msg ok on"; box.style.display="block"; } show();
+  const queue=plan.slice(); const at=new Date().toISOString();
+  const worker=async()=>{
+    while(queue.length && !RENUM_STOP){
+      const x=queue.shift();
+      try{
+        const r=await loadOne(x.r.id);
+        if(!r||isPaidClaim(r)||String(r.no||"")!==String(x.r.no||"")){ skipped++; show(); continue; }
+        r.prevNos=(Array.isArray(r.prevNos)?r.prevNos:[]).concat([{no:r.no||"",voucher:r.voucher||"",at:at}]);
+        r.trail=(r.trail||[]).concat([{code:ME,act:"Renumbered",remark:"Claim No "+(r.no||"—")+" → "+x.no+
+          " · Voucher "+(r.voucher||"—")+" → "+x.voucher,ts:new Date().toISOString(),amt:null}]);
+        r.no=x.no; r.voucher=x.voucher;
+        await syncToCloud(r); done++;
+      }catch(e){ failed.push(x.r.no||x.r.id); }
+      show();
+    }
+  };
+  try{ await Promise.all([worker(),worker(),worker()]); }   /* three at a time: quicker, still gentle on the flow */
+  finally{ RENUM_BUSY=false; }
   await refresh();
-  alert(done+" claim(s) renumbered."+(failed.length?" Not changed: "+failed.join(", "):""));
+  const msg=(RENUM_STOP?"Stopped. ":"")+done+" claim(s) renumbered"+(skipped?", "+skipped+" skipped":"")+
+    (failed.length?", "+failed.length+" failed ("+failed.slice(0,10).join(", ")+(failed.length>10?" …":"")+")":"")+
+    ". "+((queue.length||failed.length)?"Run it again to finish the rest.":"");
+  const b2=$("renumBox"); if(b2){ b2.className="msg "+(failed.length||RENUM_STOP?"no":"ok")+" on"; b2.style.display="block"; b2.textContent=msg; }
 }
+/* kept for any old link to it: the full renumbering covers shared numbers too */
+function fixSharedNumbers(){ return renumberUnpaid(); }
 function hoGroupedList(rows,emptyTitle,emptyLine){
   const el=$("hoList");
   const shared=sharedNumbers();
-  const warn = shared.length
-    ? '<div class="msg no on" style="display:block;margin-bottom:8px"><b>'+shared.length+' claim number'+(shared.length===1?" is":"s are")+
-        ' shared by more than one claim.</b> The old numbering drew four random digits, so two employees could get the same number. '+
-        'Payment uploads now match on Voucher No and Emp ID together, so a shared voucher cannot be paid to the wrong person. '+
-        shared.slice(0,5).map(g=>esc(g.no)+" ("+g.claims.map(c=>esc(c.by)).join(", ")+")").join(" · ")+
-        (shared.length>5?" and "+(shared.length-5)+" more":"")+
-        ' <button type="button" class="btn" style="margin-left:6px" onclick="fixSharedNumbers()">Give these claims unique numbers</button></div>'
-    : "";
+  const plan=isHO(ME)&&!RENUM_BUSY?renumberPlan():[];
+  const warn = (plan.length
+    ? '<div class="msg no on" style="display:block;margin-bottom:8px"><b>'+plan.length+' unpaid claim'+(plan.length===1?" does":"s do")+
+        ' not have a unique number in the new pattern'+(shared.length?' ('+shared.length+' number'+(shared.length===1?" is":"s are")+' shared by more than one claim)':'')+
+        '.</b> New pattern: Claim No TC/{Emp ID}/{MON}/{DD}/{YYYY}, Voucher No TV/… with the same tail, -2 for a second claim the same day. Paid claims keep their numbers.'+
+        ' <button type="button" class="btn" style="margin-left:6px" onclick="renumberUnpaid()">Renumber unpaid claims</button></div>'
+    : "")+'<div id="renumBox" class="msg" style="margin-bottom:8px"></div>';
   const bar=warn+'<div class="trBar" style="padding:0 0 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+
     '<span style="font-size:11px;color:var(--muted);font-weight:700">'+
       (rows.length?[...new Set(rows.map(r=>r.branch||"Branch not set"))].length+" branch(es) · "+rows.length+" claim(s)":"")+'</span>'+
